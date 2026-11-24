@@ -1,61 +1,58 @@
-use std::{ process::Command};
+use std::process::Command;
 
-fn general(args: &[&str]) -> String {
+fn general(args: &[&str]) {
     let mut cmd = Command::new("nmcli");
     cmd.env("LC_ALL", "C");
     cmd.args(args);
 
     let output = cmd.output().expect("Error in the Kernal process");
 
-    if output.status.success(){
-        return String::from_utf8_lossy(&output.stdout).into_owned();
+    if output.status.success() {
+        print!("{}", String::from_utf8_lossy(&output.stdout).into_owned());
     } else {
-        return String::from_utf8_lossy(&output.stderr).into_owned();
+        eprint!("{}", String::from_utf8_lossy(&output.stderr).into_owned());
     }
 }
 
 // Connection Management nmcli
 
-pub fn list (active: bool, fields: Option<String>) -> String{
+pub fn list(active: bool, fields: Option<String>) {
     let mut args: Vec<&str> = Vec::new();
-    if let Some(f) = &fields{
+    if let Some(f) = &fields {
         args.push("-f");
         args.push(f);
     }
-    
+
     args.push("connection");
     args.push("show");
-    
+
     if active {
         args.push("--active");
     }
 
-   return general(&args);
-
+    general(&args);
 }
 
-pub fn of_connection (id: &str, i:bool)-> String {
+pub fn of_connection(id: &str, i: bool) {
     let mut args: Vec<&str> = Vec::new();
 
-        args.push("connection");
+    args.push("connection");
     if i {
         args.push("up");
     } else {
         args.push("down");
     }
-        args.push(id);
+    args.push(id);
 
-
-    return general(&args);
+    general(&args);
 }
 
-pub fn delete_cn(id: &str) -> String{
-   return general(&["Connection", "delete", id]);
+pub fn delete_cn(id: &str) {
+    general(&["connection", "delete", id]);
 }
 
-pub fn clone_cn(id:String, name: String) -> String {
-    return general(&["connection", "clone", &id, &name]);
-
+pub fn clone_cn(id: String, name: String) {
+    general(&["connection", "clone", &id, &name]);
 }
 
 // pub fn dns_cn () -> String {

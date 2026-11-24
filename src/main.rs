@@ -1,70 +1,110 @@
-
 use clap::{Parser, Subcommand};
-
 mod commands;
 
 #[derive(Debug, Parser)]
 #[command(version, about, long_about = "A long about")]
 struct Nccli {
-
-  #[command(subcommand)]
+    #[command(subcommand)]
     command: Commands,
 }
 #[derive(Debug, Subcommand)]
 enum Commands {
-  // Connection Management
-    List {
-      #[arg(short, long)]
-      active: bool,
-      #[arg(short, long)]
-      fields: Option<String>,
-    },
-    On{
-      id: String
-    },
-    Off {
-      id: String
-    },
-    Delete {
-      id: String
-    },
-    Clone {
-      id: String,
-      name: String
-    },
-    // Dns {
-    //   On hold currently some feture i will add here
-    // }
+    #[command(flatten)]
+    Connection(ConnectionCommand),
 
-    // Wi-Fi & Hotspot
-    
+    #[command(subcommand)]
+    Wifi(WifiCommand)
 }
 
-fn main(){
-  let nccli = Nccli::parse();
+#[derive(Debug, Subcommand)]
+enum ConnectionCommand {
+    List {
+        #[arg(short, long)]
+        active: bool,
+        #[arg(short, long)]
+        fields: Option<String>,
+    },
+    On {
+        id: String,
+    },
+    Off {
+        id: String,
+    },
+    Delete {
+        id: String,
+    },
+    Clone {
+        id: String,
+        name: String,
+    },
+    // Dns {
+    //   id: String,
+    //   ip: Ipv4Addr
+    // }
 
-  match nccli.command {
-    Commands::List { active, fields  } => {
-     let data = commands::connections::list(active, fields);
-     print!("{}", data);
+}
+
+#[derive(Debug, Subcommand)]
+enum WifiCommand {
+    Scan,
+    Connect {
+      #[arg(short, long)]
+      pass: String,
+
+      id: String,
+    },
+    Password,
+    Hotspot {
+      name: String,
+
+      #[arg(short, long)]
+      pass: String
     }
 
-    Commands::On { id } => {
-      let data = commands::connections::of_connection(&id, true);
-      print!("{}", data);
-    }
+}
+// enum Ipv4Addr {
+//     Ip
+// }
 
-    Commands::Off { id } => {
-      let data = commands::connections::of_connection(&id, false);
-      print!("{}", data);
-    }
-    Commands::Delete { id } => {
-      let data = commands::connections::delete_cn(&id);
-      print!("{}", data);
-    }
-    Commands::Clone { id, name } => {
-      let data = commands::connections::clone_cn(id, name);
-    }
-  }
+fn main() {
+    let nccli = Nccli::parse();
 
+    match nccli.command {
+        Commands::Connection(cn) => match cn {
+            ConnectionCommand::List { active, fields } => {
+                commands::connections::list(active, fields);
+            }
+
+            ConnectionCommand::On { id } => {
+                commands::connections::of_connection(&id, true);
+            }
+
+            ConnectionCommand::Off { id } => {
+                commands::connections::of_connection(&id, false);
+            }
+            ConnectionCommand::Delete { id } => {
+                commands::connections::delete_cn(&id);
+            }
+            ConnectionCommand::Clone { id, name } => {
+                commands::connections::clone_cn(id, name);
+            }
+        },
+
+// WIFI Commands section
+
+        Commands::Wifi(wc) => match wc {
+            WifiCommand::Scan => {
+              commands::wifi::scan_wf();
+            },
+            WifiCommand::Connect { id, pass } => {
+              commands::wifi::connect_wf(id, pass);
+            },
+            WifiCommand::Password => {
+              commands::wifi::show_password_wf();
+            }
+            WifiCommand::Hotspot { name, pass } => {
+              commands::wifi::hotspot_wf(name, pass);
+            }
+        }
+    }
 }
