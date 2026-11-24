@@ -3,21 +3,24 @@ mod commands;
 
 #[derive(Debug, Parser)]
 #[command(version, about, long_about = "A long about")]
-struct Nccli {
+struct Nccli {       // #nccli HEAD
     #[command(subcommand)]
     command: Commands,
 }
 #[derive(Debug, Subcommand)]
-enum Commands {
+enum Commands {       // All commands section
     #[command(flatten)]
     Connection(ConnectionCommand),
 
     #[command(subcommand)]
-    Wifi(WifiCommand)
+    Wifi(WifiCommand),
+
+    #[command(subcommand)]
+    Vpn(VpnCommand)
 }
 
 #[derive(Debug, Subcommand)]
-enum ConnectionCommand {
+enum ConnectionCommand {     // All general command
     List {
         #[arg(short, long)]
         active: bool,
@@ -45,7 +48,7 @@ enum ConnectionCommand {
 }
 
 #[derive(Debug, Subcommand)]
-enum WifiCommand {
+enum WifiCommand {      // Commands for WIFI
     Scan,
     Connect {
       #[arg(short, long)]
@@ -60,6 +63,17 @@ enum WifiCommand {
       #[arg(short, long)]
       pass: String
     }
+
+}
+
+#[derive(Debug, Subcommand)]
+enum VpnCommand {       // Commands for VPN
+    List,
+    // Import {         Under constraction
+    //     type: 
+    // }
+    // Export is also under review
+    
 
 }
 // enum Ipv4Addr {
@@ -104,6 +118,14 @@ fn main() {
             }
             WifiCommand::Hotspot { name, pass } => {
               commands::wifi::hotspot_wf(name, pass);
+            }
+        }
+
+// VPN Command section
+
+        Commands::Vpn(vc) => match vc {
+            VpnCommand::List => {
+                commands::vpn::list_vc();
             }
         }
     }
