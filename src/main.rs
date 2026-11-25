@@ -44,6 +44,10 @@ enum ConnectionCommand {     // All general command
     //   id: String,
     //   ip: Ipv4Addr
     // }
+    Status,
+    Devices,
+    Watch,
+
 
 }
 
@@ -73,7 +77,7 @@ enum VpnCommand {       // Commands for VPN
     //     type: 
     // }
     // Export is also under review
-    
+
 
 }
 // enum Ipv4Addr {
@@ -87,21 +91,30 @@ fn main() {
         Commands::Connection(cn) => match cn {
             ConnectionCommand::List { active, fields } => {
                 commands::connections::list(active, fields);
-            }
-
+            },
             ConnectionCommand::On { id } => {
                 commands::connections::of_connection(&id, true);
-            }
-
+            },
             ConnectionCommand::Off { id } => {
                 commands::connections::of_connection(&id, false);
-            }
+            },
             ConnectionCommand::Delete { id } => {
                 commands::connections::delete_cn(&id);
-            }
+            },
             ConnectionCommand::Clone { id, name } => {
                 commands::connections::clone_cn(id, name);
-            }
+            },
+            ConnectionCommand::Status => {
+                commands::connections::status_cn();
+            },
+            ConnectionCommand::Devices => {
+                commands::connections::device_cn();
+            },
+            ConnectionCommand::Watch => {
+                commands::connections::watch_cn();
+            },
+            
+
         },
 
 // WIFI Commands section

@@ -14,6 +14,7 @@ fn general(args: &[&str]) {
     }
 }
 
+
 // Connection Management nmcli
 
 pub fn list(active: bool, fields: Option<String>) {
@@ -58,3 +59,14 @@ pub fn clone_cn(id: String, name: String) {
 // pub fn dns_cn () -> String {
 //     Here is the code for DNS that is under way currently
 // }
+
+pub fn status_cn(){
+    general(&["general", "status"]);
+    general(&["networking", "connectivity", "check"]);
+}
+pub fn device_cn (){
+    general(&["device", "status"]);
+}
+pub fn watch_cn(){
+    general(&["monitor"]);
+}
