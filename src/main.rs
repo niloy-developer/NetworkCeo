@@ -47,7 +47,7 @@ enum ConnectionCommand {     // All general command
     Status,
     Devices,
     Watch,
-
+    Air
 
 }
 
@@ -113,7 +113,9 @@ fn main() {
             ConnectionCommand::Watch => {
                 commands::connections::watch_cn();
             },
-            
+            ConnectionCommand::Air => {
+                commands::connections::air_cn();
+            }
 
         },
 

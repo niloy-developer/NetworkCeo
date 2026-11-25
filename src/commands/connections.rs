@@ -13,6 +13,18 @@ fn general(args: &[&str]) {
         eprint!("{}", String::from_utf8_lossy(&output.stderr).into_owned());
     }
 }
+fn out (args: &[&str]) -> String {
+    let mut cmd = Command::new("nmcli");
+    cmd.env("LC_ALL", "C");
+    cmd.args(args);
+
+    let output = cmd.output().expect("Error in the Kernal process");
+    if output.status.success() {
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    } else {
+         String::from_utf8_lossy(&output.stderr).into_owned()
+    }
+}
 
 
 // Connection Management nmcli
@@ -69,4 +81,15 @@ pub fn device_cn (){
 }
 pub fn watch_cn(){
     general(&["monitor"]);
+}
+pub fn air_cn () {
+    let data = out(&["networking"]);
+
+    if data.trim() == "enabled" {
+        println!("Airplane mode ON");
+        general(&["networking", "off"]);
+    } else {
+        println!("Airplane mode OFF");
+        general(&["networking", "on"]);
+    }
 }
