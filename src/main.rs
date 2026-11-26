@@ -1,4 +1,6 @@
 use clap::{Parser, Subcommand};
+
+use crate::Commands::Vpn;
 mod commands;
 
 #[derive(Debug, Parser)]
@@ -73,11 +75,20 @@ enum WifiCommand {      // Commands for WIFI
 #[derive(Debug, Subcommand)]
 enum VpnCommand {       // Commands for VPN
     List,
-    // Import {         Under constraction
-    //     type: 
-    // }
-    // Export is also under review
-
+    Import {        
+        cn_type: String,
+        path: String 
+    },
+    Export {
+        id: String,
+        path: String
+    },
+    On {
+        id: String
+    },
+    Off {
+        id: String
+    }
 
 }
 // enum Ipv4Addr {
@@ -141,6 +152,18 @@ fn main() {
         Commands::Vpn(vc) => match vc {
             VpnCommand::List => {
                 commands::vpn::list_vc();
+            }
+            VpnCommand::Import { cn_type, path } => {
+                commands::vpn::import_vc(cn_type, path);
+            }
+            VpnCommand::Export { id, path } => {
+                commands::vpn::export_vc(id, path);
+            }
+            VpnCommand::On { id } => {
+                commands::vpn::on_vpn(id);
+            }
+            VpnCommand::Off { id } => {
+                commands::vpn::off_vpn(id);
             }
         }
     }
