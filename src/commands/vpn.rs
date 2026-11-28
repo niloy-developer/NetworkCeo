@@ -30,11 +30,11 @@ pub fn list_vc () {
     let data = out(&[ "-t", "-f", "TYPE,UUID,STATE,NAME", "connection", "show"]);
     for lines in data.lines() {
         let parts: Vec<&str> = lines.split(":").collect();
-        if let [vpn_type , uuid, state, name] = parts.as_slice() {
-        if *vpn_type == "vpn" || *vpn_type == "wiregaurd" {
+        if let [vpn_type , uuid, state, name] = parts.as_slice() 
+        && (*vpn_type == "vpn" || *vpn_type == "wireguard") {
             println!("{name}, {uuid}, {state}");
         }
-        }
+        
     }
 }
 pub fn import_vc (cn_type: String, path: String) {

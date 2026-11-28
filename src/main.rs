@@ -1,6 +1,5 @@
 use clap::{Parser, Subcommand};
 
-use crate::Commands::Vpn;
 mod commands;
 
 #[derive(Debug, Parser)]
@@ -42,10 +41,14 @@ enum ConnectionCommand {     // All general command
         id: String,
         name: String,
     },
-    // Dns {
-    //   id: String,
-    //   ip: Ipv4Addr
-    // }
+    Dns {
+      id: String,
+      ip: String
+    },
+    Cn {
+        id: String,
+        name: String
+    },
     Status,
     Devices,
     Watch,
@@ -126,6 +129,12 @@ fn main() {
             },
             ConnectionCommand::Air => {
                 commands::connections::air_cn();
+            },
+            ConnectionCommand::Dns { id, ip } => {
+                commands::connections::dns_cn(&id, &ip);
+            },
+            ConnectionCommand::Cn { id, name } => {
+                commands::connections::changename_cn(&id, &name);
             }
 
         },

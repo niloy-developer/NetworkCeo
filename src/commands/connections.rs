@@ -68,9 +68,9 @@ pub fn clone_cn(id: String, name: String) {
     general(&["connection", "clone", &id, &name]);
 }
 
-// pub fn dns_cn () -> String {
-//     Here is the code for DNS that is under way currently
-// }
+pub fn dns_cn (id: &str, ip: &str) {
+    general(&["connection", "modify", id, "ipv4.dns", ip ]);
+}
 
 pub fn status_cn(){
     general(&["general", "status"]);
@@ -92,4 +92,7 @@ pub fn air_cn () {
         println!("Airplane mode OFF");
         general(&["networking", "on"]);
     }
+}
+pub fn changename_cn (id: &str, name: &str) {
+    general(&["connection", "modify", id, "connection.id", name]);
 }
