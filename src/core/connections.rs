@@ -1,12 +1,12 @@
 use crate::nm::settings::{SettingsProxy, ConnectionProxy};
 use crate::nm::active::ActiveConnectionProxy;
 use crate::nm::manager::NetworkManagerProxy;
+use crate::nm::devices::DeviceProxy;
 
 
-use zbus::OwnedVariant;
 use std::collections::HashMap;
 use anyhow::{self, Ok};
-use zbus::{Connection, ObjectPath};
+use zbus::{Connection, ObjectPath, OwnedVariant};
 
 
 fn read_str<'a>(section: &'a HashMap<String, OwnedVariant>, key: &str) -> &'a str {
@@ -33,8 +33,9 @@ pub async fn list_cn(conn: &Connection, active: bool) -> anyhow::Result<()>{
                         let name = read_str(section, "id");
                         let conn_type = read_str(section, "type");
                         let uuid = read_str(section, "uuid");
+                        let device = read_str(section, "device");
 
-                        println!("{name} | {conn_type} | {uuid}");
+                        println!("{name} | {uuid} | {conn_type} | {device}");
                     }
                 }
     } else {
@@ -104,6 +105,41 @@ pub async fn delete_cn (conn: &Connection, id: &str) -> anyhow::Result<()> {
         .build()
         .await?;
     con.delete().await?;
+
+    Ok(())
+}
+
+pub async fn air_cn (conn: &Connection) -> anyhow::Result<()> {
+    let nm = NetworkManagerProxy::new(conn).await?;
+    let data = nm.networking_enabled().await?;
+    nm.enable(!data).await?;
+    Ok(())
+}
+
+pub async fn device_cn (conn: &Connection) -> anyhow::Result<()> {
+
+    let nm = NetworkManagerProxy::new(conn).await?;
+    let dvc_list = nm.get_all_devices().await?;
+    for path in dvc_list {
+        let dvc = DeviceProxy::builder(conn)
+            .path(&path)
+            .build()
+            .await?;
+            
+        let dvc_name = dvc.interface().await?;
+        let auto_c = dvc.autoconnect().await?;
+        let type_ = dvc.device_type().await?;
+        
+
+        println!("Name: {dvc_name} Auto: {auto_c} Type {type_}");
+
+    }
+    Ok(())
+}
+
+pub async fn reload_cn (conn: &Connection) -> anyhow::Result<()> {
+    let nm = NetworkManagerProxy::new(conn).await?;
+    nm.reload(0x0).await?;
 
     Ok(())
 }

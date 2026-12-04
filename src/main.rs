@@ -50,9 +50,10 @@ enum ConnectionCommand {     // All general command
     // //   ip: Ipv4Addr
     // // }
     // Status,
-    // Devices,
+    Device,
     // Watch,
-    // Air
+    Air,
+    R
 
 }
 
@@ -116,6 +117,15 @@ enum ConnectionCommand {     // All general command
             },
             ConnectionCommand::Delete { id } => {
                 core::connections::delete_cn(&conn, &id).await?;
+            },
+            ConnectionCommand::Air => {
+                core::connections::air_cn(&conn).await?;
+            },
+            ConnectionCommand::Device => {
+                core::connections::device_cn(&conn).await?;
+            },
+            ConnectionCommand::R => {
+                core::connections::reload_cn(&conn).await?;
             }
         }
         }
