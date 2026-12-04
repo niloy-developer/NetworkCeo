@@ -93,3 +93,17 @@ pub async fn off_cn (conn: &Connection, id: &str) -> anyhow::Result<()> {
 
     Ok(())
 }
+
+
+pub async fn delete_cn (conn: &Connection, id: &str) -> anyhow::Result<()> {
+
+    let stt = SettingsProxy::new(conn).await?;
+    let uuid_path = stt.get_connection_by_uuid(id).await?;
+    let con = ConnectionProxy::builder(conn)
+        .path(&uuid_path)
+        .build()
+        .await?;
+    con.delete().await?;
+
+    Ok(())
+}

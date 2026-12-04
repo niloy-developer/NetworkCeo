@@ -38,9 +38,9 @@ enum ConnectionCommand {     // All general command
     Off {
         id: String,
     },
-    // Delete {
-    //     id: String,
-    // },
+    Delete {
+        id: String,
+    },
     // Clone {
     //     id: String,
     //     name: String,
@@ -113,6 +113,9 @@ enum ConnectionCommand {     // All general command
             },
             ConnectionCommand::Off { id } => {
                 core::connections::off_cn(&conn, &id).await?;
+            },
+            ConnectionCommand::Delete { id } => {
+                core::connections::delete_cn(&conn, &id).await?;
             }
         }
         }
