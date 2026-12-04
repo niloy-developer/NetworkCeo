@@ -27,17 +27,17 @@ enum Commands {       // All commands section
 #[derive(Debug, Subcommand)]
 enum ConnectionCommand {     // All general command
     List {
-        // #[arg(short, long)]
-        // active: bool,
+        #[arg(short, long)]
+        active: bool,
         // #[arg(short, long)]
         // fields: Option<String>,
     },
-    // On {
-    //     id: String,
-    // },
-    // Off {
-    //     id: String,
-    // },
+    On {
+        id: String,
+    },
+    Off {
+        id: String,
+    },
     // Delete {
     //     id: String,
     // },
@@ -105,8 +105,14 @@ enum ConnectionCommand {     // All general command
 
     match nccli.command {
         Commands::Connection(cn) => match cn {
-            ConnectionCommand::List { } => {
-                core::connections::list_cn(&conn).await?;
+            ConnectionCommand::List {active } => {
+                core::connections::list_cn(&conn, active).await?;
+            },
+            ConnectionCommand::On { id } => {
+                core::connections::on_cn(&conn, &id).await?;
+            },
+            ConnectionCommand::Off { id } => {
+                core::connections::off_cn(&conn, &id).await?;
             }
         }
         }
