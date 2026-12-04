@@ -280,6 +280,7 @@ name = "nccli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bitflags",
  "clap",
  "tokio",
  "zbus",

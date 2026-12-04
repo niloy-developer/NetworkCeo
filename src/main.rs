@@ -3,7 +3,6 @@ use zbus::{Connection};
 // use anyhow;
 extern crate anyhow;
 
-
 mod core;
 mod nm;
 
@@ -107,7 +106,7 @@ enum ConnectionCommand {     // All general command
     match nccli.command {
         Commands::Connection(cn) => match cn {
             ConnectionCommand::List { } => {
-                core::connections::list_cn(conn).await?;
+                core::connections::list_cn(&conn).await?;
             }
         }
         }

@@ -1,6 +1,7 @@
-use crate::nm::settings::SettingsProxy;
-use crate::nm::connection::ConnectionProxy;
-use crate::nm::network_manager::NetworkManagerProxy;
+use crate::nm::settings::{SettingsProxy, ConnectionProxy};
+// use crate::nm::connection::ConnectionProxy;
+// use crate::nm::network_manager::NetworkManagerProxy;
+
 
 use zbus::OwnedVariant;
 use std::collections::HashMap;
@@ -15,12 +16,12 @@ fn read_str<'a>(section: &'a HashMap<String, OwnedVariant>, key: &str) -> &'a st
         .unwrap_or("unknown")
 }
 
-pub async fn list_cn(conn: Connection ) -> anyhow::Result<()>{
-    let nm = SettingsProxy::new(&conn).await?;
+pub async fn list_cn(conn: &Connection ) -> anyhow::Result<()>{
+    let nm = SettingsProxy::new(conn).await?;
                 let path = nm.list_connections().await?;
                 
                 for path in path {
-                    let profile = ConnectionProxy::builder(&conn)
+                    let profile = ConnectionProxy::builder(conn)
                         .path(&path)
                         .build()
                         .await?;
