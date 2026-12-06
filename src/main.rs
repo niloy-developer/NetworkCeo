@@ -53,7 +53,18 @@ enum ConnectionCommand {     // All general command
     Device,
     // Watch,
     Air,
-    R
+    R {
+        #[arg(short, long)]
+        all: bool,
+        #[arg(short, long)]
+        conf: bool,
+        #[arg(short, long)]
+        dns: bool
+    },
+    Check,
+    Switch {
+        id: String
+    }
 
 }
 
@@ -124,8 +135,14 @@ enum ConnectionCommand {     // All general command
             ConnectionCommand::Device => {
                 core::connections::device_cn(&conn).await?;
             },
-            ConnectionCommand::R => {
-                core::connections::reload_cn(&conn).await?;
+            ConnectionCommand::R {all, conf, dns} => {
+                core::connections::reload_cn(&conn, all, conf, dns).await?;
+            },
+            ConnectionCommand::Check => {
+                core::connections::check_cn(&conn).await?;
+            },
+            ConnectionCommand::Switch { id } => {
+                core::connections::switch_cn(&conn, &id).await?;
             }
         }
         }
