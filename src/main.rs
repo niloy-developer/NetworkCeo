@@ -1,10 +1,27 @@
 use clap::{Parser, Subcommand};
 use zbus::{Connection};
-// use anyhow;
 extern crate anyhow;
+
+use core::checkpoint::CpFlag;
 
 mod core;
 mod nm;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 #[derive(Debug, Parser)]
 #[command(version, about, long_about = "A long about")]
@@ -16,6 +33,9 @@ struct Nccli {       // #nccli HEAD
 enum Commands {       // All commands section
     #[command(flatten)]
     Connection(ConnectionCommand),
+
+    #[command(subcommand)]
+    Checkpoint(CheckpointAction)
 
     // #[command(subcommand)]
     // Wifi(WifiCommand),
@@ -64,9 +84,33 @@ enum ConnectionCommand {     // All general command
     Check,
     Switch {
         id: String
-    }
+    },
 
 }
+
+#[derive(Debug, Subcommand)]
+enum CheckpointAction {
+
+    #[command(visible_alias ="c")]
+    Create {
+        device: Option<String>,
+        #[arg(short, long, default_value_t = 15)]
+        time: u32,
+        #[arg(short, long, value_enum)]
+        flag: Vec<CpFlag>
+    },
+    #[command(visible_alias = "d")]
+    Delete {
+        path: String
+    },
+    #[command(visible_alias = "r")]
+    Rollback {
+        path: String
+    },
+    #[command(visible_alias ="ls")]
+    List
+}
+
 
 // #[derive(Debug, Subcommand)]
 // enum WifiCommand {      // Commands for WIFI
@@ -143,7 +187,21 @@ enum ConnectionCommand {     // All general command
             },
             ConnectionCommand::Switch { id } => {
                 core::connections::switch_cn(&conn, &id).await?;
-            }
+            },
+        },
+        Commands::Checkpoint(ch) => match ch {
+            CheckpointAction::Create { device, time, flag } => {
+                core::checkpoint::checkpoint_create(&conn, device, time, flag).await?
+            },
+            CheckpointAction::Delete { path } => {
+                core::checkpoint::checkpoint_delete(&conn, &path).await?;
+            },
+            CheckpointAction::List => {
+                core::checkpoint::checkpoint_list(&conn).await?
+            },
+            CheckpointAction::Rollback { path } => {
+                core::checkpoint::checkpoint_rollback(&conn, &path).await?
+            },
         }
         }
 
