@@ -1,54 +1,42 @@
 use clap::{Parser, Subcommand};
-use zbus::{Connection};
+use zbus::Connection;
+use rpassword;
 extern crate anyhow;
-
 use core::checkpoint::CpFlag;
-
 mod core;
 mod nm;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #[derive(Debug, Parser)]
 #[command(version, about, long_about = "A long about")]
-struct Nccli {       // #nccli HEAD
+struct Nccli {
+    // #nccli HEAD
     #[command(subcommand)]
     command: Commands,
 }
 #[derive(Debug, Subcommand)]
-enum Commands {       // All commands section
+enum Commands {
+    // All commands section
     #[command(flatten)]
-    Connection(ConnectionCommand),
+    Connection(ConnectionAction),
 
     #[command(subcommand)]
     Checkpoint(CheckpointAction),
 
     #[command(subcommand)]
-    Device(DeviceAction)
+    Device(DeviceAction),
 
-    // #[command(subcommand)]
-    // Wifi(WifiCommand),
+    #[command(subcommand)]
+    Dns(DnsAction),
 
+    #[command(subcommand)]
+    Wifi(WifiAction),
     // #[command(subcommand)]
     // Vpn(VpnCommand)
 }
 
 #[derive(Debug, Subcommand)]
-enum ConnectionCommand {     // All general command
+enum ConnectionAction {
+    // All general command
     List {
         #[arg(short, long)]
         active: bool,
@@ -81,41 +69,35 @@ enum ConnectionCommand {     // All general command
         #[arg(short, long)]
         conf: bool,
         #[arg(short, long)]
-        dns: bool
+        dns: bool,
     },
     Check,
     Switch {
-        id: String
+        id: String,
     },
-
 }
 
 #[derive(Debug, Subcommand)]
 enum CheckpointAction {
-
-    #[command(visible_alias ="c")]
+    #[command(visible_alias = "c")]
     Create {
         device: Option<String>,
         #[arg(short, long, default_value_t = 15)]
         time: u32,
         #[arg(short, long, value_enum)]
-        flag: Vec<CpFlag>
+        flag: Vec<CpFlag>,
     },
     #[command(visible_alias = "d")]
-    Delete {
-        path: String
-    },
+    Delete { path: String },
     #[command(visible_alias = "r")]
-    Rollback {
-        path: String
-    },
-    #[command(visible_alias ="ls")]
-    List
+    Rollback { path: String },
+    #[command(visible_alias = "ls")]
+    List,
 }
 
 #[derive(Debug, Subcommand)]
 enum DeviceAction {
-    #[command(visible_alias ="ls")]
+    #[command(visible_alias = "ls")]
     List,
     Set {
         input: String,
@@ -124,130 +106,165 @@ enum DeviceAction {
         auto: bool,
 
         #[arg(short, long, conflicts_with = "auto")]
-        manual: bool
+        manual: bool,
     },
-    #[command(visible_alias ="ac")]
+    #[command(visible_alias = "ac")]
     Disconnect {
-        input: String
+        input: String,
     },
-    #[command(visible_alias ="del")]
+    #[command(visible_alias = "del")]
     Delete {
-        input: String
+        input: String,
     },
     Show {
-        input: String
-    }
-    
+        input: String,
+    },
 }
 
+#[derive(Debug, Subcommand)]
+enum DnsAction {
+    Status,
+}
 
-// #[derive(Debug, Subcommand)]
-// enum WifiCommand {      // Commands for WIFI
-//     Scan,
-//     Connect {
-//       #[arg(short, long)]
-//       pass: String,
-
-//       id: String,
-//     },
-//     Password,
-//     Hotspot {
-//       name: String,
-
-//       #[arg(short, long)]
-//       pass: String
-//     }
-
-// }
-
-// #[derive(Debug, Subcommand)]
-// enum VpnCommand {       // Commands for VPN
-//     List,
-//     Import {        
-//         cn_type: String,
-//         path: String 
-//     },
-//     Export {
-//         id: String,
-//         path: String
-//     },
-//     On {
-//         id: String
-//     },
-//     Off {
-//         id: String
-//     }
-
-// }
-// enum Ipv4Addr {
-//     Ip
-// }
+#[derive(Debug, Subcommand)]
+enum WifiAction {
+    // Commands for WIFI
+    Scan,
+    #[command(visible_alias = "con")]
+    Connect {
+        #[arg(short, long)]
+        ssid: String,
+        #[arg(short, long)]
+        password: Option<String>,
+    },
+    #[command(visible_alias = "dis")]
+    Disconnect,
+    #[command(visible_alias = "frg")]
+    Forget {
+        #[arg(short, long)]
+        ssid: String,
+    },
+    #[command(visible_alias = "hot")]
+    Hotspot {
+        #[arg(short, long)]
+        ssid: String,
+        #[arg(short, long)]
+        password: String,
+        #[arg(short, long)]
+        band: String
+    },
+    #[command(visible_alias = "hote")]
+    HotspotEdit {
+        #[arg(short, long)]
+        ssid: Option<String>,
+        #[arg(short, long)]
+        password: Option<String>,
+    },
+    #[command(visible_alias = "hs")]
+    Hshow
+}
 
 #[tokio::main]
- async fn main() -> anyhow::Result<()> {
+async fn main() -> anyhow::Result<()> {
     let nccli = Nccli::parse();
     let conn = Connection::system().await?;
 
     match nccli.command {
         Commands::Connection(cn) => match cn {
-            ConnectionCommand::List {active } => {
+            ConnectionAction::List { active } => {
                 core::connections::list_cn(&conn, active).await?;
-            },
-            ConnectionCommand::On { id } => {
+            }
+            ConnectionAction::On { id } => {
                 core::connections::on_cn(&conn, &id).await?;
-            },
-            ConnectionCommand::Off { id } => {
+            }
+            ConnectionAction::Off { id } => {
                 core::connections::off_cn(&conn, &id).await?;
-            },
-            ConnectionCommand::Delete { id } => {
+            }
+            ConnectionAction::Delete { id } => {
                 core::connections::delete_cn(&conn, &id).await?;
-            },
-            ConnectionCommand::Air => {
+            }
+            ConnectionAction::Air => {
                 core::connections::air_cn(&conn).await?;
-            },
-            ConnectionCommand::R {all, conf, dns} => {
+            }
+            ConnectionAction::R { all, conf, dns } => {
                 core::connections::reload_cn(&conn, all, conf, dns).await?;
-            },
-            ConnectionCommand::Check => {
+            }
+            ConnectionAction::Check => {
                 core::connections::check_cn(&conn).await?;
-            },
-            ConnectionCommand::Switch { id } => {
+            }
+            ConnectionAction::Switch { id } => {
                 core::connections::switch_cn(&conn, &id).await?;
-            },
+            }
         },
         Commands::Checkpoint(ch) => match ch {
             CheckpointAction::Create { device, time, flag } => {
                 core::checkpoint::checkpoint_create(&conn, device, time, flag).await?
-            },
+            }
             CheckpointAction::Delete { path } => {
                 core::checkpoint::checkpoint_delete(&conn, &path).await?;
-            },
-            CheckpointAction::List => {
-                core::checkpoint::checkpoint_list(&conn).await?
-            },
+            }
+            CheckpointAction::List => core::checkpoint::checkpoint_list(&conn).await?,
             CheckpointAction::Rollback { path } => {
                 core::checkpoint::checkpoint_rollback(&conn, &path).await?
-            },
+            }
         },
         Commands::Device(dv) => match dv {
             DeviceAction::List => {
                 core::device::device_list(&conn).await?;
-            },
-            DeviceAction::Set { input , auto, manual} => {
+            }
+            DeviceAction::Set {
+                input,
+                auto,
+                manual,
+            } => {
                 core::device::device_set(&conn, &input, auto, manual).await?;
-            },
+            }
             DeviceAction::Disconnect { input } => {
                 core::device::device_disconnect(&conn, &input).await?;
-            },
+            }
             DeviceAction::Delete { input } => {
                 core::device::device_delete(&conn, &input).await?;
-            },
+            }
             DeviceAction::Show { input } => {
                 core::device::device_show(&conn, &input).await?;
             }
-        }
-        }
-
+        },
+        Commands::Dns(dns) => match dns {
+            DnsAction::Status => {
+                core::dns::dns_status(&conn).await?;
+            }
+        },
+        Commands::Wifi(wf) => match wf {
+            WifiAction::Scan => {
+                core::wifi::wifi_scan(&conn).await?;
+            },
+            WifiAction::Connect { ssid, password } => {
+                let pass: Option<String> = match password {
+                    Some(p) => Some(p),
+                    None => {
+                        let typed = rpassword::prompt_password("Password (press Enter for Open Wi-Fi): ")?;
+                        if typed.is_empty() {None} else {Some(typed)}
+                    }
+                };
+                core::wifi::wifi_connect(&conn, &ssid, pass.as_deref()).await?;
+            },
+            WifiAction::Disconnect => {
+                core::wifi::wifi_disconnect(&conn).await?;
+            },
+            WifiAction::Forget { ssid } => {
+                core::wifi::wifi_forget(&conn, &ssid).await?;
+            },
+            WifiAction::Hotspot { ssid, password, band } => {
+                core::wifi::wifi_hotspot(&conn, &ssid, &password, &band).await?;
+            },
+            WifiAction::HotspotEdit { ssid, password } => {
+                core::wifi::wifi_hotspot_edit(&conn, ssid.as_deref(), password.as_deref()).await?;
+            },
+            WifiAction::Hshow => {
+                core::wifi::wifi_hotspot_pass_show(&conn).await?;
+            }
+        },
+    }
 
     Ok(())
 }

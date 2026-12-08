@@ -1,6 +1,6 @@
 use anyhow;
 use zbus::Connection;
-use crate::nm::{NmDeviceType, NmDeviceState};
+use crate::nm::{NmDeviceType};
 use crate::nm::manager::NetworkManagerProxy;
 use crate::nm::devices::{DeviceProxy};
 use crate::nm::ip::Ip4ConfigProxy;
@@ -46,12 +46,12 @@ pub async fn device_show (conn: &Connection, input: &str) -> anyhow::Result<()> 
             let driver = device.driver().await?;
             let fm_verson = device.firmware_version().await?;
             let hw_address = device.hw_address().await?;
-             if let Some(state) = NmDeviceState::from_u32(device.state().await?) {
-                println!("Error Device {input} state not found");
-             };
+            //  if let Some(state) = NmDeviceState::from_u32(device.state().await?) {
+            //     println!("Error Device {input} state not found");
+            //  };
             // let state_reason = NmDeviceStateReason::from_u32((device.state_reason()).await?);
             let real = device.real().await?;
-            let available_connections = device.available_connections().await?;
+            // let available_connections = device.available_connections().await?;
 
             // if device.device_type().await? == NmDeviceType::Ethernet as u32 {
             //     let eth = DeviceWired::builder(conn)
