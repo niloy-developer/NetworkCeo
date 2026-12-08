@@ -35,7 +35,10 @@ enum Commands {       // All commands section
     Connection(ConnectionCommand),
 
     #[command(subcommand)]
-    Checkpoint(CheckpointAction)
+    Checkpoint(CheckpointAction),
+
+    #[command(subcommand)]
+    Device(DeviceAction)
 
     // #[command(subcommand)]
     // Wifi(WifiCommand),
@@ -70,7 +73,6 @@ enum ConnectionCommand {     // All general command
     // //   ip: Ipv4Addr
     // // }
     // Status,
-    Device,
     // Watch,
     Air,
     R {
@@ -109,6 +111,33 @@ enum CheckpointAction {
     },
     #[command(visible_alias ="ls")]
     List
+}
+
+#[derive(Debug, Subcommand)]
+enum DeviceAction {
+    #[command(visible_alias ="ls")]
+    List,
+    Set {
+        input: String,
+
+        #[arg(short, long)]
+        auto: bool,
+
+        #[arg(short, long, conflicts_with = "auto")]
+        manual: bool
+    },
+    #[command(visible_alias ="ac")]
+    Disconnect {
+        input: String
+    },
+    #[command(visible_alias ="del")]
+    Delete {
+        input: String
+    },
+    Show {
+        input: String
+    }
+    
 }
 
 
@@ -176,9 +205,6 @@ enum CheckpointAction {
             ConnectionCommand::Air => {
                 core::connections::air_cn(&conn).await?;
             },
-            ConnectionCommand::Device => {
-                core::connections::device_cn(&conn).await?;
-            },
             ConnectionCommand::R {all, conf, dns} => {
                 core::connections::reload_cn(&conn, all, conf, dns).await?;
             },
@@ -202,6 +228,23 @@ enum CheckpointAction {
             CheckpointAction::Rollback { path } => {
                 core::checkpoint::checkpoint_rollback(&conn, &path).await?
             },
+        },
+        Commands::Device(dv) => match dv {
+            DeviceAction::List => {
+                core::device::device_list(&conn).await?;
+            },
+            DeviceAction::Set { input , auto, manual} => {
+                core::device::device_set(&conn, &input, auto, manual).await?;
+            },
+            DeviceAction::Disconnect { input } => {
+                core::device::device_disconnect(&conn, &input).await?;
+            },
+            DeviceAction::Delete { input } => {
+                core::device::device_delete(&conn, &input).await?;
+            },
+            DeviceAction::Show { input } => {
+                core::device::device_show(&conn, &input).await?;
+            }
         }
         }
 

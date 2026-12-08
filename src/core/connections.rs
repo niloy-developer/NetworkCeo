@@ -1,11 +1,9 @@
-use crate::nm::{NmDeviceType, NmConnectivityState, NmActiveConnectionState};
+use crate::nm::{ NmConnectivityState, NmActiveConnectionState};
 use crate::nm::active::ActiveConnectionProxy;
-use crate::nm::devices::DeviceProxy;
-use crate::nm::ip::Ip4ConfigProxy;
 use crate::nm::manager::NetworkManagerProxy;
 use crate::nm::settings::{ConnectionProxy, SettingsProxy};
 
-use anyhow::{self, Ok};
+use anyhow;
 use std::collections::HashMap;
 use zbus::{Connection, ObjectPath, OwnedObjectPath, OwnedVariant};
 
@@ -101,30 +99,6 @@ pub async fn air_cn(conn: &Connection) -> anyhow::Result<()> {
     let nm = NetworkManagerProxy::new(conn).await?;
     let data = nm.networking_enabled().await?;
     nm.enable(!data).await?;
-    Ok(())
-}
-
-pub async fn device_cn(conn: &Connection) -> anyhow::Result<()> {
-    let nm = NetworkManagerProxy::new(conn).await?;
-    let dvc_list = nm.get_all_devices().await?;
-    for path in dvc_list {
-        let dvc = DeviceProxy::builder(conn).path(&path).build().await?;
-
-        let dvc_name = dvc.interface().await?;
-        let auto_c = dvc.autoconnect().await?;
-        
-        let ip_path = dvc.ip4_config().await?;
-        let gateway = if ip_path.as_str() != "/" {
-            let ip = Ip4ConfigProxy::builder(conn).path(&ip_path).build().await?;
-            ip.gateway().await?
-        } else {
-            "--".to_string()
-        };
-        if let Some(s) = NmDeviceType::from_u32(dvc.device_type().await?) {
-        println!("Name: {dvc_name} Auto: {auto_c} Type {s} || IP {gateway} ");
-        }
-
-    }
     Ok(())
 }
 
