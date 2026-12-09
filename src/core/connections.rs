@@ -1,18 +1,11 @@
 use crate::nm::{ NmConnectivityState, NmActiveConnectionState};
 use crate::nm::active::ActiveConnectionProxy;
 use crate::nm::manager::NetworkManagerProxy;
+use crate::core::helper::read_str;
 use crate::nm::settings::{ConnectionProxy, SettingsProxy};
 
 use anyhow;
-use std::collections::HashMap;
-use zbus::{Connection, ObjectPath, OwnedObjectPath, OwnedVariant};
-
-fn read_str<'a>(section: &'a HashMap<String, OwnedVariant>, key: &str) -> &'a str {
-    section
-        .get(key)
-        .and_then(|v| v.downcast_ref::<&str>().ok())
-        .unwrap_or("unknown")
-}
+use zbus::{Connection, ObjectPath, OwnedObjectPath};
 
 pub async fn list_cn(conn: &Connection, active: bool) -> anyhow::Result<()> {
     if !active {

@@ -1,12 +1,14 @@
 use std::collections::HashMap;
 
-use zbus::{Connection, OwnedObjectPath, Variant, ObjectPath, OwnedVariant};
+use zbus::{Connection, OwnedObjectPath, Variant, ObjectPath};
 use anyhow;
+use crate::core::helper::{to_borrowed, read_str, set_str};
 use crate::nm::{NmDeviceType, NmSettingsUpdate2Flags};
 use crate::nm::manager::NetworkManagerProxy;
 use crate::nm::settings::{SettingsMap, SettingsProxy, ConnectionProxy};
 use crate::nm::devices::{DeviceWirelessProxy, DeviceProxy, AccessPointProxy};
 
+//Helper fn
 async fn find_wifi_device (conn: &Connection) -> anyhow::Result<OwnedObjectPath> {
     let nm = NetworkManagerProxy::new(conn).await?;
 
@@ -29,31 +31,7 @@ async fn find_wifi_device (conn: &Connection) -> anyhow::Result<OwnedObjectPath>
     anyhow::bail!("No wifi device found");
 }
 
-fn read_str<'a>(section: &'a HashMap<String, OwnedVariant>, key: &str) -> &'a str {
-    section
-        .get(key)
-        .and_then(|v| v.downcast_ref::<&str>().ok())
-        .unwrap_or("unknown")
-}
-
-pub fn to_borrowed(map: &SettingsMap) -> HashMap<&str , HashMap<&str, &Variant<'_> >> {
-    map.iter()
-        .map(|(section, key)|{
-            let inner = key.iter().map(|(k,v)| (k.as_str(), &**v)).collect();
-            (section.as_str(), inner)
-        })
-        .collect()
-}
-
-pub fn set_str(map: &mut SettingsMap, section: &str, key: &str, val: &str) -> anyhow::Result<()>{
-    let owned = Variant::from(val).try_into_owned()?;
-    map.entry(section.to_string())
-        .or_default()
-        .insert(key.to_string(), owned);
-
-    Ok(())
-}
-
+// main fn start
 pub async fn wifi_scan (conn: &Connection) -> anyhow::Result<()> {
     let device_path = find_wifi_device(conn).await?;
     let wifi = DeviceWirelessProxy::builder(conn)

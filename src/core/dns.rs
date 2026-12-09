@@ -1,57 +1,14 @@
 use zbus::{Connection, OwnedVariant, Variant};
 use anyhow;
+use crate::core::helper::{read_str, read_str_list, to_borrowed, reapply_if_active};
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
-use crate::nm::active::ActiveConnectionProxy;
-use crate::nm::devices::DeviceProxy;
 use crate::nm::manager::NetworkManagerProxy;
-use crate::nm::settings::SettingsMap;
 use crate::nm::NmSettingsUpdate2Flags;
 use crate::nm::{ manager::DnsManagerProxy, settings::{ConnectionProxy, SettingsProxy}};
 
 
-fn read_str<'a>(section: &'a HashMap<String, OwnedVariant>, key: &str) -> &'a str {
-    section
-        .get(key)
-        .and_then(|v| v.downcast_ref::<&str>().ok())
-        .unwrap_or("unknown")
-}
-fn read_str_list(section: &HashMap<String, OwnedVariant>, key: &str) -> Vec<String> {
-section
-        .get(key)
-        .and_then(|v| Vec::<String>::try_from(v.clone()).ok())
-        .unwrap_or_default()
-}
-
-fn to_borrowed(map: &SettingsMap) -> HashMap<&str , HashMap<&str, &Variant<'_> >> {
-    map.iter()
-        .map(|(section, key)|{
-            let inner = key.iter().map(|(k,v)| (k.as_str(), &**v)).collect();
-            (section.as_str(), inner)
-        })
-        .collect()
-}
-
-async fn reapply_if_active(conn: &Connection, uuid: &str) -> anyhow::Result<()> {
-    let nm = NetworkManagerProxy::new(conn).await?;
-    for ac in nm.active_connections().await? {
-        let ac = ActiveConnectionProxy::builder(conn)
-            .path(&ac)
-            .build()
-            .await?;
-        if ac.uuid().await? == uuid {
-            if let Some(device_path) = ac.devices().await?.first() {
-                let device = DeviceProxy::builder(conn).path(device_path).build().await?;
-
-                device.reapply(HashMap::new(), 0, 0).await?
-            }
-            break;
-        }
-
-    }
-    Ok(())
-}
-
+//Helper Fn
 fn parse_dns_input(input:&str) -> anyhow::Result<Vec<String>> {
     let raw: Vec<&str> = match input.trim().to_lowercase().as_str() {
         "cloudflare" | "cf" => vec!["1.1.1.1", "1.0.0.1"],
@@ -77,6 +34,8 @@ fn parse_dns_input(input:&str) -> anyhow::Result<Vec<String>> {
     Ok(validate)
 }
 
+
+// The main fn start
 pub async fn dns_status(conn: &Connection) -> anyhow::Result<()> {
 
     let dns = DnsManagerProxy::new(conn).await?;

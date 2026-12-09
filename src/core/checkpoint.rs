@@ -17,7 +17,8 @@ pub enum CpFlag {
     TrackDns
 }
 
-pub fn build_checkpoint_flag (cli_flags: &[CpFlag]) -> u32 {
+// Helper fn
+fn build_checkpoint_flag (cli_flags: &[CpFlag]) -> u32 {
     let mut combine = NmCheckpointCreateFlags::NONE;
 
     for flag in cli_flags {
@@ -51,6 +52,8 @@ fn parse_checkpoint_path (input: &str) -> anyhow::Result<OwnedObjectPath> {
 }
 
 
+
+//main fn start
 pub async fn checkpoint_create (conn: &Connection, device: Option<String>, time: u32, flags: Vec<CpFlag>) -> anyhow::Result<()>{
 
     if let Some(device) = device {
