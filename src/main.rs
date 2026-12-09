@@ -1,6 +1,5 @@
 use clap::{Parser, Subcommand};
 use zbus::Connection;
-use rpassword;
 extern crate anyhow;
 use core::checkpoint::CpFlag;
 mod core;
@@ -124,6 +123,25 @@ enum DeviceAction {
 #[derive(Debug, Subcommand)]
 enum DnsAction {
     Status,
+    Set {
+        #[arg(short, long)]
+        uuid: String,
+        #[arg(short, long)]
+        server: String
+    },
+    Reset {
+        #[arg(short, long)]
+        uuid: String
+    },
+    #[command(visible_alias = "dg")]
+    Dnsg {
+        #[arg(short, long)]
+        server: Option<String>
+    },
+    Flush {
+        #[arg(short, long)]
+        full: bool
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -232,6 +250,18 @@ async fn main() -> anyhow::Result<()> {
         Commands::Dns(dns) => match dns {
             DnsAction::Status => {
                 core::dns::dns_status(&conn).await?;
+            },
+            DnsAction::Set { uuid, server } => {
+                core::dns::dns_set(&conn, &uuid, &server).await?;
+            },
+            DnsAction::Reset { uuid } => {
+                core::dns::dns_reset(&conn, &uuid).await?;
+            },
+            DnsAction::Dnsg { server } => {
+                core::dns::dns_global(&conn, server.as_deref()).await?;
+            },
+            DnsAction::Flush { full } => {
+                core::dns::dns_flush(&conn, full).await?;
             }
         },
         Commands::Wifi(wf) => match wf {
