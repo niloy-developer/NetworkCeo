@@ -1,7 +1,9 @@
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, Args};
 use zbus::Connection;
 extern crate anyhow;
 use core::checkpoint::CpFlag;
+
+use crate::core::connections::ModifyOptions;
 mod core;
 mod nm;
 
@@ -35,7 +37,7 @@ enum Commands {
 
 #[derive(Debug, Subcommand)]
 enum ConnectionAction {
-    // All general command
+    #[command(visible_alias = "ls")]
     List {
         #[arg(short, long)]
         active: bool,
@@ -48,32 +50,79 @@ enum ConnectionAction {
     Off {
         id: String,
     },
+    #[command(visible_alias = "del")]
     Delete {
         id: String,
     },
-    // Clone {
-    //     id: String,
-    //     name: String,
-    // },
-    // // Dns {
-    // //   id: String,
-    // //   ip: Ipv4Addr
-    // // }
-    // Status,
-    // Watch,
     Air,
-    R {
+    Reload {
         #[arg(short, long)]
         all: bool,
         #[arg(short, long)]
         conf: bool,
         #[arg(short, long)]
         dns: bool,
+        #[arg(short, long)]
+        profiles: bool
     },
     Check,
+    #[command(visible_alias = "sw")]
     Switch {
         id: String,
+        #[arg(short, long)]
+        keep: String
     },
+    Show {
+        id: String
+    },
+    #[command(visible_alias = "cc")]
+    Clone {
+        id: String,
+        #[arg(short, long)]
+        name: String
+
+    },
+    #[command(visible_alias = "c")]
+    Create {
+        #[arg(short, long)]
+        name: String,
+        #[arg(short, long)]
+        conn_type: String,
+        #[arg(short, long)]
+        iface: Option<String>,
+        #[arg(short, long)]
+        ip_cidr: Option<String>,
+        #[arg(short, long)]
+        gateway: Option<String>,
+    },
+    #[command(visible_alias = "mod")]
+    Modify {
+        id: String,
+        #[command(flatten)]
+        args: ModifyArgs
+
+    }
+}
+
+#[derive(Debug, Args)]
+struct ModifyArgs {
+    #[arg(long = "name")]
+    new_name: Option<String>,
+    #[arg(long)]
+    autoconnect: Option<bool>,
+    #[arg(long, allow_hyphen_values = true)]
+    priority: Option<i32>,
+    #[arg(long)]
+    iface: Option<String>,
+    #[arg(long)]
+    mtu: Option<u32>,
+    #[arg(long, conflicts_with_all = ["static_ip", "gateway"])]
+    dhcp: bool,
+    #[arg(long = "ip")]
+    static_ip: Option<String>,
+    #[arg(long = "gw")]
+    gateway: Option<String>,
+
 }
 
 #[derive(Debug, Subcommand)]
@@ -191,27 +240,49 @@ async fn main() -> anyhow::Result<()> {
         Commands::Connection(cn) => match cn {
             ConnectionAction::List { active } => {
                 core::connections::list_cn(&conn, active).await?;
-            }
+            },
             ConnectionAction::On { id } => {
                 core::connections::on_cn(&conn, &id).await?;
-            }
+            },
             ConnectionAction::Off { id } => {
                 core::connections::off_cn(&conn, &id).await?;
-            }
+            },
             ConnectionAction::Delete { id } => {
                 core::connections::delete_cn(&conn, &id).await?;
-            }
+            },
             ConnectionAction::Air => {
                 core::connections::air_cn(&conn).await?;
-            }
-            ConnectionAction::R { all, conf, dns } => {
-                core::connections::reload_cn(&conn, all, conf, dns).await?;
-            }
+            },
+            ConnectionAction::Reload { all, conf, dns , profiles} => {
+                core::connections::reload_cn(&conn, all, conf, dns, profiles).await?;
+            },
             ConnectionAction::Check => {
                 core::connections::check_cn(&conn).await?;
-            }
-            ConnectionAction::Switch { id } => {
-                core::connections::switch_cn(&conn, &id).await?;
+            },
+            ConnectionAction::Switch { id, keep } => {
+                core::connections::switch_cn(&conn, &id, &[keep]).await?;
+            },
+            ConnectionAction::Show { id } => {
+                core::connections::show_cn(&conn, &id).await?;
+            },
+            ConnectionAction::Clone { id, name } => {
+                core::connections::clone_cn(&conn, &id, &name).await?;
+            },
+            ConnectionAction::Create { name, conn_type, iface, ip_cidr, gateway } =>{
+                core::connections::create_cn(&conn, &name, &conn_type, iface.as_deref(), ip_cidr.as_deref(), gateway.as_deref()).await?;
+            },
+            ConnectionAction::Modify { id, args } => {
+                let opts = ModifyOptions {
+                        new_name: args.new_name.as_deref(),
+                        autoconnect: args.autoconnect,
+                        priority: args.priority,
+                        iface: args.iface.as_deref(),
+                        mtu: args.mtu,
+                        dhcp: args.dhcp,
+                        static_ip: args.static_ip.as_deref(),
+                        gateway: args.gateway.as_deref(),
+                };
+                core::connections::modify_cn(&conn, &id, opts).await?;
             }
         },
         Commands::Checkpoint(ch) => match ch {

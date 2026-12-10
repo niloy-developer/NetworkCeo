@@ -13,6 +13,27 @@ pub fn read_str<'a>(section: &'a HashMap<String, OwnedVariant>, key: &str) -> &'
         .unwrap_or("--")
 }
 
+pub fn read_bool(section: &HashMap<String, OwnedVariant>, key: &str, default: bool) -> bool {
+    section
+        .get(key)
+        .and_then(|v| v.downcast_ref::<bool>().ok())
+        .unwrap_or(default)
+}
+
+pub fn read_i32(section: &HashMap<String, OwnedVariant>, key: &str, default: i32) -> i32 {
+    section
+        .get(key)
+        .and_then(|v| v.downcast_ref::<i32>().ok())
+        .unwrap_or(default)
+}
+
+pub fn read_u32(section: &HashMap<String, OwnedVariant>, key: &str, default: u32) -> u32 {
+    section
+        .get(key)
+        .and_then(|v| v.downcast_ref::<u32>().ok())
+        .unwrap_or(default)
+}
+
 pub fn read_str_list(section: &HashMap<String, OwnedVariant>, key: &str) -> Vec<String> {
 section
         .get(key)
