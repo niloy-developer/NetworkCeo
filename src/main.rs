@@ -146,17 +146,24 @@ enum CheckpointAction {
 #[derive(Debug, Subcommand)]
 enum DeviceAction {
     #[command(visible_alias = "ls")]
-    List,
+    List {
+        #[arg(short, long)]
+        all: bool
+    },
     Set {
         input: String,
 
         #[arg(short, long)]
-        auto: bool,
+        auto: Option<bool>,
 
         #[arg(short, long, conflicts_with = "auto")]
-        manual: bool,
+        manual: Option<bool>,
     },
-    #[command(visible_alias = "ac")]
+    #[command(visible_alias = "con")]
+    Connect {
+        iface: String
+    },
+    #[command(visible_alias = "dis")]
     Disconnect {
         input: String,
     },
@@ -167,6 +174,13 @@ enum DeviceAction {
     Show {
         input: String,
     },
+    Lldp{
+        iface: String
+    },
+    Speed {
+        iface: String,
+        ms: u32
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -298,8 +312,8 @@ async fn main() -> anyhow::Result<()> {
             }
         },
         Commands::Device(dv) => match dv {
-            DeviceAction::List => {
-                core::device::device_list(&conn).await?;
+            DeviceAction::List {all} => {
+                core::device::device_list(&conn, all).await?;
             }
             DeviceAction::Set {
                 input,
@@ -311,11 +325,20 @@ async fn main() -> anyhow::Result<()> {
             DeviceAction::Disconnect { input } => {
                 core::device::device_disconnect(&conn, &input).await?;
             }
+            DeviceAction::Connect { iface } => {
+                core::device::device_connect(&conn, &iface).await?;
+            }
             DeviceAction::Delete { input } => {
                 core::device::device_delete(&conn, &input).await?;
             }
             DeviceAction::Show { input } => {
                 core::device::device_show(&conn, &input).await?;
+            }
+            DeviceAction::Lldp { iface } => {
+                core::device::device_lldp(&conn, &iface).await?;
+            }
+            DeviceAction::Speed { iface, ms } => {
+                core::device::device_speed(&conn, &iface, ms).await?;
             }
         },
         Commands::Dns(dns) => match dns {
