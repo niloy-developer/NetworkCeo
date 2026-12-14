@@ -156,7 +156,7 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
     let (_state_code, reason_code) = device.state_reason().await?;
 
     let driver = device.driver().await.unwrap_or_else(|_| "--".to_string());
-    let firmwear = device.firmware_version().await.ok()
+    let firmware = device.firmware_version().await.ok()
         .filter(|f| !f.is_empty())
         .unwrap_or_else(|| "--".to_string());
     let hw_addr = device.hw_address().await
@@ -171,7 +171,7 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
     println!("Type:       {dev_type}");
     println!("State:      {state} (reason code: {reason_code})");
     println!("Driver:     {driver}");
-    println!("Firmwear:   {firmwear}");
+    println!("Firmware:   {firmware}");
     println!("MAC Address:{hw_addr}");
     println!("MTU:        {mtu}");
     println!("Managed:    {managed} | Autoconnect: {autoconnect} | Physical: {real}");
@@ -251,7 +251,7 @@ pub async fn device_delete(conn: &Connection, iface: &str) -> anyhow::Result<()>
     let device = DeviceProxy::builder(conn).path(&dev_path).build().await?;
 
     if device.real().await? {
-        anyhow::bail!("Cannot delete physical hardwear device '{iface}' ( only virtual device can be deleted");
+        anyhow::bail!("Cannot delete physical hardware device '{iface}' ( only virtual device can be deleted");
     }
     device.delete().await?;
     println!("Deleted virtual device '{iface}'");
