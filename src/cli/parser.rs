@@ -32,7 +32,7 @@ pub async fn parser(nccli: Nccli, conn: Connection) -> anyhow::Result<()> {
                 core::connections::check_cn(&conn).await?;
             },
             ConnectionAction::Switch { id, keep } => {
-                core::connections::switch_cn(&conn, &id, &[keep]).await?;
+                core::connections::switch_cn(&conn, &id, &keep).await?;
             },
             ConnectionAction::Show { id } => {
                 core::connections::show_cn(&conn, &id).await?;
@@ -74,23 +74,23 @@ pub async fn parser(nccli: Nccli, conn: Connection) -> anyhow::Result<()> {
                 core::device::device_list(&conn, all).await?;
             }
             DeviceAction::Set {
-                input,
-                auto,
-                manual,
+                iface,
+                autoconnect,
+                managed,
             } => {
-                core::device::device_set(&conn, &input, auto, manual).await?;
+                core::device::device_set(&conn, &iface, autoconnect, managed).await?;
             }
-            DeviceAction::Disconnect { input } => {
-                core::device::device_disconnect(&conn, &input).await?;
+            DeviceAction::Disconnect { iface } => {
+                core::device::device_disconnect(&conn, &iface).await?;
             }
             DeviceAction::Connect { iface } => {
                 core::device::device_connect(&conn, &iface).await?;
             }
-            DeviceAction::Delete { input } => {
-                core::device::device_delete(&conn, &input).await?;
+            DeviceAction::Delete { iface } => {
+                core::device::device_delete(&conn, &iface).await?;
             }
-            DeviceAction::Show { input } => {
-                core::device::device_show(&conn, &input).await?;
+            DeviceAction::Show { iface } => {
+                core::device::device_show(&conn, &iface).await?;
             }
             DeviceAction::Lldp { iface } => {
                 core::device::device_lldp(&conn, &iface).await?;
@@ -109,7 +109,7 @@ pub async fn parser(nccli: Nccli, conn: Connection) -> anyhow::Result<()> {
             DnsAction::Reset { uuid } => {
                 core::dns::dns_reset(&conn, &uuid).await?;
             },
-            DnsAction::Dnsg { server } => {
+            DnsAction::Global { server } => {
                 core::dns::dns_global(&conn, server.as_deref()).await?;
             },
             DnsAction::Flush { full } => {
@@ -142,7 +142,7 @@ pub async fn parser(nccli: Nccli, conn: Connection) -> anyhow::Result<()> {
             WifiAction::HotspotEdit { ssid, password } => {
                 core::wifi::wifi_hotspot_edit(&conn, ssid.as_deref(), password.as_deref()).await?;
             },
-            WifiAction::Hshow => {
+            WifiAction::HotspotShow => {
                 core::wifi::wifi_hotspot_pass_show(&conn).await?;
             }
         },
