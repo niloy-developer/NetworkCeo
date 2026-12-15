@@ -3,7 +3,6 @@ use comfy_table::{
 };
 use owo_colors::OwoColorize;
 
-#[allow(dead_code)]
 pub mod icons {
     pub const WIFI: &str = "\u{f05a9}";
     pub const ETHERNET: &str = "\u{f0200}";

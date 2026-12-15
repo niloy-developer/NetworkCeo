@@ -72,7 +72,7 @@ pub async fn wifi_scan (conn: &Connection) -> anyhow::Result<()> {
 
         aps.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.2.cmp(&a.2)));
 
-        ui::print_header("Wi-Fi Scan", &format!("({} networks)", aps.len()));
+        ui::print_header(&format!("{} Wi-Fi Scan", ui::icons::WIFI), &format!("({} networks)", aps.len()));
         let mut table = ui::new_table(&["", "SSID", "SIGNAL", "BAND"]);
     for (is_active, ssid, strength, band) in aps {
          let (dot, ssid_cell) = if is_active {
@@ -201,7 +201,7 @@ pub async fn wifi_hotspot(conn: &Connection, ssid: &str, password: &str, band: &
     set_str(&mut map, "ipv6", "method", "disabled")?;
 
     nm.add_and_activate_connection(to_borrowed(&map), &device_path, &any).await?;
-    ui::ok(&format!("Hotspot '{ssid}' is ON (band: {band})"));
+    ui::ok(&format!("{} Hotspot '{ssid}' is ON (band: {band})", ui::icons::HOTSPOT));
     Ok(())
 }
 
