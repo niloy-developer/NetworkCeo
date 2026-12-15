@@ -1,12 +1,14 @@
 use zbus::{Connection, OwnedVariant, Variant};
 use anyhow;
 use crate::core::helper::{read_str, read_str_list, to_borrowed, reapply_if_active};
+use crate::ui::{self, new_table};
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
 use crate::nm::manager::NetworkManagerProxy;
 use crate::nm::NmSettingsUpdate2Flags;
 use crate::nm::{ manager::DnsManagerProxy, settings::{ConnectionProxy, SettingsProxy}};
 
+use comfy_table::{Attribute, Cell, Color};
 
 //Helper Fn
 fn parse_dns_input(input:&str) -> anyhow::Result<Vec<String>> {
@@ -42,7 +44,9 @@ pub async fn dns_status(conn: &Connection) -> anyhow::Result<()> {
     let mode = dns.mode().await?;
     let manager = dns.rc_manager().await?;
     let config = dns.configuration().await?;
-    println!("MODE: {mode} MANAGER: {manager}");
+    
+    let mut table = new_table(&["Interface", "Nameserver", "Domains"]);
+    ui::print_header(&format!("MODE: {mode}"), &format!("MANAGER: {manager}"));
 
     if config.is_empty() {
         anyhow::bail!("No active DNS configration");
@@ -52,12 +56,25 @@ pub async fn dns_status(conn: &Connection) -> anyhow::Result<()> {
         let interface = read_str(&config_path, "interface");
         let nameserver = read_str_list(&config_path, "nameservers");
         let domains = read_str_list(&config_path, "domains");
-        println!("Interface {interface} | Nameserver: {} | Domains: {}", 
-            if nameserver.is_empty() {"--".to_string()} else {nameserver.join(", ")},
-            if domains.is_empty() {"--".to_string()} else {domains.join(", ")}
-        );
-   }
 
+        let nameserver_cell = if nameserver.is_empty() {
+            Cell::new("--".to_string()).add_attribute(Attribute::Dim)
+        } else {
+            Cell::new(nameserver.join(", ")).fg(Color::Cyan)
+        };
+        let domain_cell = if domains.is_empty() {
+            Cell::new("--".to_string()).add_attribute(Attribute::Dim)
+        } else {
+            Cell::new(domains.join(", ")).fg(Color::Cyan)
+        };
+        table.add_row(vec![
+            Cell::new(interface).add_attribute(Attribute::Bold),
+            nameserver_cell,
+            domain_cell
+
+        ]);
+   }
+   println!("{table}");
     Ok(())
 }
 
@@ -82,7 +99,7 @@ pub async fn dns_set(conn: &Connection, uuid: &str, server: &str) -> anyhow::Res
     con.update2(to_borrowed(&map), flags, HashMap::new()).await?;
 
         reapply_if_active(conn, uuid).await?;
-        println!("DNS update for {uuid} -> {}", servers.join(", "));
+        ui::ok(&format!("DNS update for {uuid} -> {}", servers.join(", ")));
     Ok(())
 }
 
@@ -102,7 +119,7 @@ pub async fn dns_reset(conn: &Connection, uuid: &str) ->anyhow::Result<()> {
     let flags = NmSettingsUpdate2Flags::TO_DISK.bits();
     con.update2(to_borrowed(&map), flags, HashMap::new()).await?;
     reapply_if_active(conn, uuid).await?;
-    println!("DNS rest to automatic (DHCP) for {uuid}");
+    ui::ok(&format!("DNS rest to automatic (DHCP) for {uuid}"));
     Ok(())
 }
 
@@ -126,22 +143,22 @@ pub async fn dns_global(conn: &Connection, server: Option<&str>) -> anyhow::Resu
             config.insert("domains", Variant::from(domains));
 
             nm.set_global_dns_configuration(config).await?;
-            println!("Global DNS set to {}", servers.join(", "));
+            ui::ok(&format!("Global DNS set to {}", servers.join(", ")));
         }
         None => {
             let gnds = nm.global_dns_configuration().await?;
             if gnds.is_empty() {
-                println!("Global DNS: not configured (using per-connection DNS)");
+                ui::warn("Global DNS: not configured (using per-connection DNS)");
             }
             let searches = read_str_list(&gnds, "searches");
             if searches.is_empty() {
-                println!("Search domain {}", searches.join(", "));
+                ui::warn(&format!("Search domain {}", searches.join(", ")));
             }
             if let Some(domains_val) = gnds.get("domains") 
                 && let  Ok(domains) = HashMap::<String, HashMap<String, OwnedVariant>>::try_from(domains_val.clone()) {
                     for (domain, settings) in domains {
                         let servers = read_str_list(&settings, "servers");
-                        println!("Domain '{domain}' -> {}", servers.join(", "));
+                        ui::ok(&format!("Domain '{domain}' -> {}", servers.join(", ")));
                     }
                 }
         }
@@ -155,6 +172,6 @@ pub async fn dns_flush(conn: &Connection, full: bool) -> anyhow::Result<()> {
     let nm = NetworkManagerProxy::new(conn).await?;
     let flag = if full {0x4} else {0x2};
     nm.reload(flag).await?;
-    println!("DNS reloaded ({})", if full {"dns-full"} else {"dns-rc"});
+    ui::ok(&format!("DNS reloaded ({})", if full {"dns-full"} else {"dns-rc"}));
     Ok(())
 }

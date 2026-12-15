@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
 
+use comfy_table::{Attribute, Cell, Color};
+
 use crate::core::helper::{
     read_bool, read_i32, read_str, read_u32, reapply_if_active, set_str, to_borrowed,
 };
@@ -10,6 +12,7 @@ use crate::nm::ip::Ip4ConfigProxy;
 use crate::nm::manager::NetworkManagerProxy;
 use crate::nm::settings::{ConnectionProxy, SettingsMap, SettingsProxy};
 use crate::nm::{NmActiveConnectionState, NmConnectivityState, NmSettingsUpdate2Flags};
+use crate::ui;
 use anyhow;
 use zbus::{Connection, ObjectPath, OwnedObjectPath, Variant};
 
@@ -255,18 +258,47 @@ fn apply_static_ipv4(
 pub async fn list_cn(conn: &Connection, active: bool) -> anyhow::Result<()> {
     let rows = fetch_connection(conn, active).await?;
     if rows.is_empty() {
-        println!("No connection found.");
+        ui::warn("No connection found.");
         return Ok(());
     }
+    let active_count = rows.iter().filter(|r| r.is_active).count();
+    ui::print_header("Connections", &format!("({active_count} active / {} total)", rows.len()));
 
-    for r in rows {
-        let dot = if r.is_active { "●" } else { "○" };
-        println!(
-            "{dot} {:<20} | {:<16} | {:<10} | {:<10} | {:<18} | {}",
-            r.name, r.con_type, r.state, r.device, r.ipv4, r.uuid
-        );
+    let show_uuid = ui::term_width() >= 105;
+    let mut headers = vec!["", "NAME", "TYPE", "STATE", "DEVICE", "IPV4"];
+    if show_uuid {
+        headers.push("UUID");
     }
 
+    let mut table = ui::new_table(&headers);
+
+    for r in rows {
+        let (dot, state_cell) = ui::state_cells(&r.state);
+        let name_cell = if r.is_active {
+            Cell::new(&r.name).add_attribute(Attribute::Bold)
+        } else {
+            Cell::new(&r.name).add_attribute(Attribute::Dim)
+        };
+        let ip_cell = if r.ipv4 == "--" {
+            Cell::new("--").add_attribute(Attribute::Dim)
+        } else {
+            Cell::new(r.ipv4).fg(Color::Yellow)
+        };
+        let mut row = vec![
+            dot,
+            name_cell,
+            Cell::new(ui::pretty_type(&r.con_type)).fg(Color::Blue),
+            state_cell,
+            Cell::new(&r.device),
+            ip_cell
+        ];
+        if show_uuid {
+            row.push(Cell::new(&r.uuid).add_attribute(Attribute::Dim));
+        }
+
+        table.add_row(row);
+    }
+    println!("{table}");
     Ok(())
 }
 
@@ -281,24 +313,22 @@ pub async fn show_cn(conn: &Connection, target: &str) -> anyhow::Result<()> {
     let filename = con.filename().await.unwrap_or_else(|_| "--".to_string());
     let unsaved = con.unsaved().await.unwrap_or(false);
 
-    println!("=={}==", prof.name);
-    println!("UUID:     {}", prof.uuid);
-    println!(
-        "File:     {filename}{}",
-        if unsaved { " (unsaved)" } else { "" }
-    );
+    let mut pairs = vec![
+        ("UUID", prof.uuid.clone()),
+        ("File", format!("{filename}{}",  if unsaved { " (unsaved)" } else { "" }))
+    ];
 
     if let Some(sec) = map.get("connection") {
-        println!("Type:        {}", read_str(sec, "type"));
-        println!("Interface:   {}", read_str(sec, "interface-name"));
-        println!("Autoconnect: {}", read_bool(sec, "autoconnect", true));
-        println!("Priority:    {}", read_i32(sec, "autoconnect-priority", 0));
+        pairs.push(("Type", ui::pretty_type(read_str(sec, "type"))));
+        pairs.push(("Interface", read_str(sec, "interface-name").to_string()));
+        pairs.push(("Autoconnect", read_bool(sec, "autoconnect", true).to_string()));
+        pairs.push(("Priority", read_i32(sec, "autoconnect-priority", 0).to_string()));
     }
     if let Some(ipv4) = map.get("ipv4") {
-        println!("IPv4 method: {}", read_str(ipv4, "method"));
+        pairs.push(("IPv4 method", read_str(ipv4, "method").to_string()));
         let gw = read_str(ipv4, "gateway");
         if gw != "--" {
-            println!("Static GW: {gw}");
+            pairs.push(("Static GW", gw.to_string()));
         }
     }
 
@@ -326,13 +356,13 @@ pub async fn show_cn(conn: &Connection, target: &str) -> anyhow::Result<()> {
             {
                 live_gw = gw;
             }
-            println!("---Live---");
-            println!("State:     {state}");
-            println!("Live IPv4: {live_ip}");
-            println!("Live GW:   {live_gw}");
+            pairs.push(("State", state.to_string()));
+            pairs.push(("Live IP", live_ip.to_string()));
+            pairs.push(("Live GW", live_gw.to_string()));
             break;
         }
     }
+    ui::print_kv_card(&format!("Profile: {}", prof.name), &pairs);
     Ok(())
 }
 
@@ -352,7 +382,7 @@ pub async fn clone_cn(conn: &Connection, target: &str, new_name: &str) -> anyhow
     }
 
     let new_path = stt.add_connection(to_borrowed(&map)).await?;
-    println!("Cloned '{}' -> '{}'  ({new_path})", prof.name, new_name);
+    ui::ok(&format!("Cloned '{}' -> '{}'  ({new_path})", prof.name, new_name));
     Ok(())
 }
 
@@ -385,7 +415,7 @@ pub async fn create_cn(
     }
 
     let new_path = stt.add_connection(to_borrowed(&map)).await?;
-    println!("Created connection '{name}' ({nm_type}) at {new_path}");
+    ui::ok(&format!("Created connection '{name}' ({nm_type}) at {new_path}"));
     Ok(())
 }
 
@@ -456,12 +486,10 @@ pub async fn modify_cn(
         .await?;
 
     if let Err(e) = reapply_if_active(conn, &prof.uuid).await {
-        println!(
-            "Saved '{}', but reconnect to apply live changes ({e})",
-            prof.name
-        );
+        ui::warn(&format!("Saved '{}', but reconnect to apply live changes ({e})",
+            prof.name));
     } else {
-        println!("Updated '{}'", prof.name);
+        ui::ok(&format!("Updated '{}'", prof.name));
     }
     Ok(())
 }
@@ -472,7 +500,7 @@ pub async fn on_cn(conn: &Connection, id: &str) -> anyhow::Result<()> {
     let any = ObjectPath::try_from("/")?;
 
     nm.activate_connection(&prof.path, &any, &any).await?;
-    println!("Activated '{}' ({})", prof.name, prof.uuid);
+    ui::ok(&format!("Activated '{}' ({})", prof.name, prof.uuid));
 
     Ok(())
 }
@@ -495,7 +523,7 @@ pub async fn off_cn(conn: &Connection, id: &str) -> anyhow::Result<()> {
 
         if uuid == id || name == id {
             nm.deactivate_connection(&path).await?;
-            println!("Deactivatedn '{name}' ({uuid})");
+            ui::ok(&format!("Deactivated '{name}' ({uuid})"));
             found = true;
         }
     }
@@ -512,7 +540,7 @@ pub async fn delete_cn(conn: &Connection, id: &str) -> anyhow::Result<()> {
         .build()
         .await?;
     con.delete().await?;
-    println!("Deleted {} ({})", prof.name, prof.uuid);
+    ui::ok(&format!("Deleted {} ({})", prof.name, prof.uuid));
 
     Ok(())
 }
@@ -550,7 +578,7 @@ pub async fn switch_cn(conn: &Connection, id: &str, keep: &[String]) -> anyhow::
     for path in to_off_con {
         let _ = nm.deactivate_connection(&path).await;
     }
-    println!("Switched to '{}' ({})", prof.name, prof.uuid);
+    ui::ok(&format!("Switched to '{}' ({})", prof.name, prof.uuid));
 
     Ok(())
 }
@@ -559,13 +587,13 @@ pub async fn air_cn(conn: &Connection) -> anyhow::Result<()> {
     let nm = NetworkManagerProxy::new(conn).await?;
     let next = !nm.networking_enabled().await?;
     nm.enable(next).await?;
-    println!(
+    ui::ok(&format!(
         "Networking {}",
         if next {
             "ENABLED"
         } else {
             "DISABLED (airplane mode)"
-        }
+        })
     );
     Ok(())
 }
@@ -584,7 +612,7 @@ pub async fn reload_cn(
 
     if all {
         nm.reload(0x0).await?;
-        println!("Reloaded All NetworkManager config & Dns");
+        ui::ok("Reloaded All NetworkManager config & Dns");
     } else if conf || dns {
         let mut flags = 0u32;
         if conf {
@@ -594,12 +622,12 @@ pub async fn reload_cn(
             flags |= 0x4;
         }
         nm.reload(flags).await?;
-        println!("Reloaded NetworkManager (flags: 0x{flags:x}");
+        ui::ok(&format!("Reloaded NetworkManager (flags: 0x{flags:x}"));
     }
     if profiles {
         let stt = SettingsProxy::new(conn).await?;
         stt.reload_connections().await?;
-        println!("Realoaded saved connection from disk");
+        ui::ok("Realoaded saved connection from disk");
     }
     Ok(())
 }
@@ -608,6 +636,6 @@ pub async fn check_cn(conn: &Connection) -> anyhow::Result<()> {
     let nm = NetworkManagerProxy::new(conn).await?;
     let state = NmConnectivityState::from_u32(nm.check_connectivity().await?)
         .map_or("unknown", |s| s.as_str());
-    println!("Connectivity: {state}");
+    ui::ok(&format!("Connectivity: {state}"));
     Ok(())
 }

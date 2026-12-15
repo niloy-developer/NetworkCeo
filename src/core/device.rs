@@ -1,6 +1,7 @@
 use anyhow;
 use std::io::{self, Write};
 use std::time::Duration;
+use std::vec;
 use zbus::{Connection, OwnedObjectPath, ObjectPath};
 use crate::core::helper::{read_str, read_u32};
 use crate::nm::active::ActiveConnectionProxy;
@@ -9,6 +10,9 @@ use crate::nm::manager::NetworkManagerProxy;
 use crate::nm::devices::{DeviceProxy, DeviceStatisticsProxy, DeviceWiredProxy};
 use crate::nm::ip::Ip4ConfigProxy;
 use crate::nm::settings::ConnectionProxy;
+
+use comfy_table::{Attribute, Cell, Color};
+use crate::ui::{self, new_table};
 
 #[derive(Debug, Clone)]
 pub struct DeviceRow {
@@ -126,19 +130,34 @@ pub async fn fetch_device(conn: &Connection, all: bool) -> anyhow::Result<Vec<De
 pub async fn device_list(conn: &Connection, all: bool) -> anyhow::Result<()> {
     let rows = fetch_device(conn, all).await?;
     if rows.is_empty() {
-        println!("No network devices found");
+        ui::err("No network devices found");
         return Ok(());
     }
-    println!(
-        "{:<14} | {:<12} | {:<14} | {:<20} | {:<18} | AUTO",
-        "DEVICE", "TYPE", "STATE", "CONNECTION", "IPV4"
-    );
+    ui::print_header("Devices", &format!("({} found)", rows.len()));
+    let mut table = ui::new_table(&["", "DEVICE", "TYPE", "STATE", "CONNECTION", "IPV4", "AUTO"]);
     for r in rows {
-        println!(
-            "{:<14} | {:<12} | {:<14} | {:<20} | {:<18} | {}",
-            r.interface, r.dev_type, r.state, r.connection, r.ipv4, r.autoconnect
-        );
+        let (dot, state_cell) = ui::state_cells(&r.state);
+        let ip_cell = if r.ipv4 == "--" {
+            Cell::new("--").add_attribute(Attribute::Dim)
+        } else {
+            Cell::new(r.ipv4).fg(Color::Yellow)
+        };
+        let auto_cell = if r.autoconnect {
+            Cell::new("yes").fg(Color::Green)
+        } else {
+            Cell::new("no").add_attribute(Attribute::Dim)
+        };
+        table.add_row(vec![
+            dot,
+            Cell::new(&r.interface).add_attribute(Attribute::Bold),
+            Cell::new(ui::pretty_type(&r.dev_type)).fg(Color::Blue),
+            state_cell,
+            Cell::new(&r.connection),
+            ip_cell,
+            auto_cell
+        ]);
     }
+    println!("{table}");
     Ok(())
 }
 
@@ -167,15 +186,17 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
     let real = device.real().await.unwrap_or(false);
     let (ipv4, gateway) = read_device_ipv4(conn, &device).await;
 
-    println!("===Device: {iface} ===");
-    println!("Type:       {dev_type}");
-    println!("State:      {state} (reason code: {reason_code})");
-    println!("Driver:     {driver}");
-    println!("Firmware:   {firmware}");
-    println!("MAC Address:{hw_addr}");
-    println!("MTU:        {mtu}");
-    println!("Managed:    {managed} | Autoconnect: {autoconnect} | Physical: {real}");
-    println!("IPv4:       {ipv4} | gateway: {gateway}");
+    let mut pairs = vec![
+        ("Type", dev_type),
+        ("State",format!("{state} (reason code: {reason_code}")),
+        ("Driver", driver),
+        ("Firmware",  firmware),
+        ("MAC Address", hw_addr),
+        ("MTU", mtu.to_string()),
+        ("Managed", format!("{managed} | Autoconnect: {autoconnect} | Physical: {real}")),
+        ("IPv4", format!("{ipv4} | gateway: {gateway}"))
+
+    ];
 
     if raw_type == NmDeviceType::Ethernet as u32
         && let Ok(wired) = DeviceWiredProxy::builder(conn).path(&device_path).build().await
@@ -183,8 +204,8 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
         let carrier = wired.carrier().await.unwrap_or(false);
         let speed = wired.speed().await.unwrap_or(0);
         println!("---Ethernet---");
-        println!("Cable:     {}", if carrier {"Plugged in"} else {"unplugged"});
-        println!("Speed:     {speed}");
+        pairs.push(("Cable", if carrier {"Plugged in".to_string()} else {"unplugged".to_string()}));
+        pairs.push(("Speed", speed.to_string()));
     }
     let mut avail_names = Vec::new();
     for con_path in device.available_connections().await.unwrap_or_default() {
@@ -195,14 +216,15 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
             avail_names.push(read_str(sec, "id").to_string());
         }
     }
-    println!(
-        "profiles:  {}",
+    pairs.push((
+        "profiles",
         if avail_names.is_empty() {
             "--".to_string()
         } else {
             avail_names.join(", ")
         }
-    );
+    ));
+    ui::print_kv_card(&format!("Device {iface}"), &pairs);
     Ok(())
 }
 
@@ -216,11 +238,11 @@ pub async fn device_set (conn: &Connection, iface: &str, autoconnect: Option<boo
 
     if let Some(auto) = autoconnect {
         device.set_autoconnect(auto).await?;
-        println!("{iface}: autoconnect = {auto}");
+        ui::ok(&format!("{iface}: autoconnect = {auto}"));
     }
     if let Some(mng) = managed {
         device.set_managed(mng).await?;
-        println!("{iface}: managed = {mng}");
+        ui::ok(&format!("{iface}: managed = {mng}"));
     }
     Ok(())
 }
@@ -232,7 +254,7 @@ pub async fn device_connect(conn: &Connection, iface: &str) -> anyhow::Result<()
     let any = ObjectPath::try_from("/")?;
 
     nm.activate_connection(&any, &dev_path, &any).await?;
-    println!("Connecting device '{iface}'...");
+    ui::ok(&format!("Connecting device '{iface}'..."));
 
     Ok(())
 }
@@ -242,7 +264,7 @@ pub async fn device_disconnect(conn: &Connection, iface: &str) -> anyhow::Result
     let device = DeviceProxy::builder(conn).path(&dev_path).build().await?;
 
     device.disconnect().await?;
-    println!("Disconnected device '{iface}'");
+    ui::ok(&format!("Disconnected device '{iface}'"));
     Ok(())
 }
 
@@ -254,7 +276,7 @@ pub async fn device_delete(conn: &Connection, iface: &str) -> anyhow::Result<()>
         anyhow::bail!("Cannot delete physical hardware device '{iface}' ( only virtual device can be deleted");
     }
     device.delete().await?;
-    println!("Deleted virtual device '{iface}'");
+    ui::ok(&format!("Deleted virtual device '{iface}'"));
     Ok(())
 }
 
@@ -264,17 +286,24 @@ pub async fn device_lldp(conn: &Connection, iface: &str) -> anyhow::Result<()> {
 
     let neighbors = device.lldp_neighbors().await?;
     if neighbors.is_empty() {
-        println!("No LLDP neighbors found on '{iface}'");
+        ui::warn(&format!("No LLDP neighbors found on '{iface}'"));
         return Ok(());
     }
-
+    let mut table = new_table(&["SWITCH", "PORT", "CHASSIS", "INFO"]);
     for n in &neighbors {
         let switch = read_str(n, "system-name");
         let port = read_str(n, "port-id");
         let chassis = read_str(n, "chassis-id");
         let desc = read_str(n, "system-description");
-        println!("Switch: {switch} | Port: {port} | Chassis: {chassis} | Info: {desc}");
+
+        table.add_row(vec![
+            Cell::new(switch).add_attribute(Attribute::Bold),
+            Cell::new(port).fg(Color::Cyan),
+            Cell::new(chassis).add_attribute(Attribute::Dim),
+            Cell::new(desc)
+        ]);
     }
+    println!("{table}");
     Ok(())
 }
 
