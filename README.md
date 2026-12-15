@@ -53,7 +53,7 @@ nccli cp rollback 1
 Running the binary only requires Linux with a running `NetworkManager` daemon. Some commands (editing system-wide connections, global DNS, or checkpoints) may prompt via polkit or require `sudo`.
 
 ### GitLab Releases
-Download the latest binary from [GitLab Releases](https://gitlab.com/YOUR_USERNAME/nccli/-/releases), make it executable, and move it onto your `PATH`:
+Download the latest binary from [GitLab Releases](https://gitlab.com/niloydev/networkceo/-/releases) or [Github Releases](https://github.com/niloy-developer/NetworkCeo/releases), make it executable, and move it onto your `PATH`:
 
 ```bash
 chmod +x nccli
@@ -64,7 +64,9 @@ sudo mv nccli /usr/local/bin/nccli
 Building from source requires [Rust](https://www.rust-lang.org/) (`cargo`) installed:
 
 ```bash
-git clone [https://gitlab.com/YOUR_USERNAME/nccli.git](https://gitlab.com/YOUR_USERNAME/nccli.git)
+git clone https://gitlab.com/niloydev/networkceo.git
+#or
+git clone https://github.com/niloy-developer/NetworkCeo.git 
 cd nccli
 cargo build --release
 sudo install -Dm755 target/release/nccli /usr/local/bin/nccli
