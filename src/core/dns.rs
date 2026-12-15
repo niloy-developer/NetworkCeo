@@ -119,7 +119,7 @@ pub async fn dns_reset(conn: &Connection, uuid: &str) ->anyhow::Result<()> {
     let flags = NmSettingsUpdate2Flags::TO_DISK.bits();
     con.update2(to_borrowed(&map), flags, HashMap::new()).await?;
     reapply_if_active(conn, uuid).await?;
-    ui::ok(&format!("DNS rest to automatic (DHCP) for {uuid}"));
+    ui::ok(&format!("DNS reset to automatic (DHCP) for {uuid}"));
     Ok(())
 }
 
@@ -129,6 +129,7 @@ pub async fn dns_global(conn: &Connection, server: Option<&str>) -> anyhow::Resu
     match server {
         Some("clear") | Some("reset") |Some("off") => {
             nm.set_global_dns_configuration(HashMap::new()).await?;
+            ui::ok("Global DNS cleared.");
         }
         Some(input) => {
             let servers = parse_dns_input(input)?;
@@ -149,9 +150,10 @@ pub async fn dns_global(conn: &Connection, server: Option<&str>) -> anyhow::Resu
             let gnds = nm.global_dns_configuration().await?;
             if gnds.is_empty() {
                 ui::warn("Global DNS: not configured (using per-connection DNS)");
+                return Ok(());
             }
             let searches = read_str_list(&gnds, "searches");
-            if searches.is_empty() {
+            if !searches.is_empty() {
                 ui::warn(&format!("Search domain {}", searches.join(", ")));
             }
             if let Some(domains_val) = gnds.get("domains") 

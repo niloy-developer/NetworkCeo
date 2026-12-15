@@ -1,7 +1,5 @@
-use anyhow;
-use std::io::{self, Write};
+use std::io::{self, Write, IsTerminal};
 use std::time::Duration;
-use std::vec;
 use zbus::{Connection, OwnedObjectPath, ObjectPath};
 use crate::core::helper::{read_str, read_u32};
 use crate::nm::active::ActiveConnectionProxy;
@@ -23,6 +21,27 @@ pub struct DeviceRow {
     pub ipv4: String,
     pub autoconnect: bool,
     pub managed: bool
+}
+
+struct CursorGuard(bool);
+
+impl CursorGuard {
+    fn hide(enabled: bool) -> Self {
+        if enabled {
+            let _ = io::stdout().write_all(b"\x1b[?25l");
+            let _ = io::stdout().flush();
+        }
+        Self(enabled)
+    }
+}
+
+impl Drop for CursorGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            let _ = io::stdout().write_all(b"\x1b[?25h");
+            let _ = io::stdout().flush();
+        }
+    }
 }
 
 // Helper fn
@@ -130,11 +149,11 @@ pub async fn fetch_device(conn: &Connection, all: bool) -> anyhow::Result<Vec<De
 pub async fn device_list(conn: &Connection, all: bool) -> anyhow::Result<()> {
     let rows = fetch_device(conn, all).await?;
     if rows.is_empty() {
-        ui::err("No network devices found");
+        ui::warn("No network devices found");
         return Ok(());
     }
     ui::print_header("Devices", &format!("({} found)", rows.len()));
-    let mut table = ui::new_table(&["", "DEVICE", "TYPE", "STATE", "CONNECTION", "IPV4", "AUTO"]);
+    let mut table = ui::new_table(&["", "DEVICE", "TYPE", "STATE", "CONNECTION", "IPV4", "AUTO", "MANAGED"]);
     for r in rows {
         let (dot, state_cell) = ui::state_cells(&r.state);
         let ip_cell = if r.ipv4 == "--" {
@@ -147,6 +166,11 @@ pub async fn device_list(conn: &Connection, all: bool) -> anyhow::Result<()> {
         } else {
             Cell::new("no").add_attribute(Attribute::Dim)
         };
+        let managed_cell = if r.managed {
+            Cell::new("yes").fg(Color::Green)
+        } else {
+            Cell::new("no").fg(Color::Red)
+        };
         table.add_row(vec![
             dot,
             Cell::new(&r.interface).add_attribute(Attribute::Bold),
@@ -154,7 +178,8 @@ pub async fn device_list(conn: &Connection, all: bool) -> anyhow::Result<()> {
             state_cell,
             Cell::new(&r.connection),
             ip_cell,
-            auto_cell
+            auto_cell,
+            managed_cell
         ]);
     }
     println!("{table}");
@@ -188,7 +213,7 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
 
     let mut pairs = vec![
         ("Type", dev_type),
-        ("State",format!("{state} (reason code: {reason_code}")),
+        ("State",format!("{state} (reason code: {reason_code})")),
         ("Driver", driver),
         ("Firmware",  firmware),
         ("MAC Address", hw_addr),
@@ -203,9 +228,8 @@ pub async fn device_show (conn: &Connection, iface: &str) -> anyhow::Result<()> 
     {
         let carrier = wired.carrier().await.unwrap_or(false);
         let speed = wired.speed().await.unwrap_or(0);
-        println!("---Ethernet---");
         pairs.push(("Cable", if carrier {"Plugged in".to_string()} else {"unplugged".to_string()}));
-        pairs.push(("Speed", speed.to_string()));
+        pairs.push(("Speed", format!("{}, Mbps", speed)));
     }
     let mut avail_names = Vec::new();
     for con_path in device.available_connections().await.unwrap_or_default() {
@@ -273,7 +297,7 @@ pub async fn device_delete(conn: &Connection, iface: &str) -> anyhow::Result<()>
     let device = DeviceProxy::builder(conn).path(&dev_path).build().await?;
 
     if device.real().await? {
-        anyhow::bail!("Cannot delete physical hardware device '{iface}' ( only virtual device can be deleted");
+        anyhow::bail!("Cannot delete physical hardware device '{iface}' ( only virtual device can be deleted )");
     }
     device.delete().await?;
     ui::ok(&format!("Deleted virtual device '{iface}'"));
@@ -316,35 +340,80 @@ pub async fn device_speed(conn: &Connection, iface: &str, interval_ms: u32) -> a
     let mut prev_rx = stats.rx_bytes().await?;
     let mut prev_tx = stats.tx_bytes().await?;
     let secs = rate_ms as f64 / 1000.0;
-    println!("Monitoring '{iface}' every {rate_ms}ms (press Ctrl+C to stop)...");
+
+    let is_tty = io::stdout().is_terminal()
+        && std::env::var("TERM").as_deref() != Ok("dumb");
+    let _cursor = CursorGuard::hide(is_tty);
+
+    let mut ticker = tokio::time::interval(Duration::from_millis(rate_ms as u64));
+    ticker.tick().await; // consume immediate first tick
+
+    let ctrl_c = tokio::signal::ctrl_c();
+    tokio::pin!(ctrl_c);
+
+    let mut prev_lines: usize = 0;
 
     loop {
         tokio::select! {
-            _ = tokio::signal::ctrl_c() => {
-                println!("\nStopped monitoring '{iface}'");
+            _ = &mut ctrl_c => {
                 break;
             }
-            _= tokio::time::sleep(Duration::from_millis(rate_ms as u64)) => {
+            _ = ticker.tick() => {
                 let rx = stats.rx_bytes().await?;
                 let tx = stats.tx_bytes().await?;
 
-                let rx_rate = rx.saturating_sub(prev_rx) as f64 / secs ;
+                if prev_rx == 0 && prev_tx == 0 && (rx > 0 || tx > 0) {
+                    prev_rx = rx;
+                    prev_tx = tx;
+                    continue;
+                }
+
+                let rx_rate = rx.saturating_sub(prev_rx) as f64 / secs;
                 let tx_rate = tx.saturating_sub(prev_tx) as f64 / secs;
                 prev_rx = rx;
                 prev_tx = tx;
 
-                println!(
-                    "\r↓ {:<12} | ↑ {:<12}",
-                    format_rate(rx_rate),
-                    format_rate(tx_rate)
-                );
+                if is_tty {
+                    let mut table = ui::new_table(&[&format!("Live Speed • {iface}"), "Ctrl+C"]);
+                    table.add_row(vec![
+                        Cell::new("↓ Download").fg(Color::Green),
+                        Cell::new(format!("{:<12}", format_rate(rx_rate)))
+                            .fg(Color::Green)
+                            .add_attribute(Attribute::Bold),
+                    ]);
+                    table.add_row(vec![
+                        Cell::new("↑ Upload").fg(Color::Cyan),
+                        Cell::new(format!("{:<12}", format_rate(tx_rate)))
+                            .fg(Color::Cyan)
+                            .add_attribute(Attribute::Bold),
+                    ]);
 
-                io::stdout().flush()?;
+                    let rendered = table.to_string();
+                    let mut frame = String::new();
+                    if prev_lines > 0 {
+                        frame.push_str(&format!("\x1b[{prev_lines}A\r"));
+                    }
+                    for line in rendered.lines() {
+                        frame.push_str(line);
+                        frame.push_str("\x1b[K\n");
+                    }
+
+                    io::stdout().write_all(frame.as_bytes())?;
+                    io::stdout().flush()?;
+                    prev_lines = rendered.lines().count();
+                } else {
+                    println!(
+                        "↓ {:<12} | ↑ {:<12}",
+                        format_rate(rx_rate),
+                        format_rate(tx_rate)
+                    );
+                }
             }
-
-
         }
     }
-    let _= stats.set_refresh_rate_ms(0).await;
+
+    drop(_cursor);
+    let _ = stats.set_refresh_rate_ms(0).await;
+    ui::ok(&format!("Stopped monitoring '{iface}'."));
     Ok(())
 }

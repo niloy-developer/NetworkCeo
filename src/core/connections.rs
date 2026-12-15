@@ -562,7 +562,7 @@ pub async fn switch_cn(conn: &Connection, id: &str, keep: &[String]) -> anyhow::
         let name = ac.id().await?;
 
         if uuid == prof.uuid {
-            println!("Connection '{}' is already active", prof.name);
+            ui::warn(&format!("Connection '{}' is already active", prof.name));
             return Ok(());
         }
         let is_activated = ac.state().await? == NmActiveConnectionState::Activated as u32;
@@ -622,7 +622,7 @@ pub async fn reload_cn(
             flags |= 0x4;
         }
         nm.reload(flags).await?;
-        ui::ok(&format!("Reloaded NetworkManager (flags: 0x{flags:x}"));
+        ui::ok(&format!("Reloaded NetworkManager (flags: 0x{flags:x})"));
     }
     if profiles {
         let stt = SettingsProxy::new(conn).await?;

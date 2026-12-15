@@ -66,7 +66,7 @@ pub async fn wifi_scan (conn: &Connection) -> anyhow::Result<()> {
         aps.push((is_active, ssid.to_string(), strength, band));
     }
          if aps.is_empty() {
-            ui::err("No Wi-Fi network found");
+            ui::warn("No Wi-Fi network found");
             return Ok(());
         }
 
@@ -84,7 +84,7 @@ pub async fn wifi_scan (conn: &Connection) -> anyhow::Result<()> {
             (Cell::new(""), Cell::new(ssid))
          };
 
-         let band_color = if band == "2.4 GHz" {Color::Yellow} else {Color::Cyan};
+         let band_color = if band == "2.4G" {Color::Yellow} else {Color::Cyan};
         table.add_row(vec![
             dot,
             ssid_cell,
@@ -144,6 +144,7 @@ pub async fn wifi_disconnect(conn: &Connection) -> anyhow::Result<()> {
     let device_path = find_wifi_device(conn).await?;
     let device = DeviceProxy::builder(conn).path(&device_path).build().await?;
     device.disconnect().await?;
+    ui::ok("Disconnected from Wi-Fi.");
     Ok(())
 }
 
@@ -162,6 +163,7 @@ pub async fn wifi_forget(conn: &Connection, ssid: &str) -> anyhow::Result<()> {
             && raw_ssid == ssid.as_bytes()
         {
             con.delete().await?;
+            ui::ok(&format!("Forgot Wi-Fi '{ssid}'"))
         }
     }
     Ok(())
@@ -270,6 +272,7 @@ pub async fn wifi_hotspot_pass_show(conn: &Connection) -> anyhow::Result<()> {
         if let Some(sec) = secrets.get("802-11-wireless-security") {
             let pass = read_str(sec, "psk");
             ui::ok(&format!("Hotspot password: {pass}"));
+            return Ok(());
         }
     }
     anyhow::bail!("No saved 'nccli-hotspot' profile found");

@@ -10,13 +10,11 @@ use crate::cli::command::Nccli;
 use crate::cli::parser::parser;
 
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn main() {
     if let Err(e) = run().await{
         ui::err(&e.to_string());
         std::process::exit(1);
     }
-
-    Ok(())
 }
 
 async fn run() -> anyhow::Result<()> {
