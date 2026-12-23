@@ -4,7 +4,7 @@
 ![Linux](https://img.shields.io/badge/platform-Linux-blue?logo=linux)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-NetworkManager is great, but `nmcli` commands get long fast and are annoying to remember when you just want to switch DNS, check device speed, or toggle a profile. I built **NetworkCeo (`nccli`)** so I could use short commands, readable tables, and safe rollback timers instead of digging through man pages. It is written in Rust and talks directly to [NetworkManager](https://gitlab.freedesktop.org/NetworkManager/NetworkManager) over [D-Bus](https://wiki.freedesktop.org/Software/dbus/) (no shell wrappers around `nmcli`).
+NetworkCeo(`nccli`) is a network management program based upon [dbus](https://wiki.freedesktop.org/Software/dbus/) [NetworkManager](https://gitlab.freedesktop.org/NetworkManager/NetworkManager) and rust zbus which make it fast and reliable. It can control device, DNS, connections profile, and can easily switch between the connection profile. It is very user friendly and automate most of the Networkmanager task and simplifies it with the best UI (*I use fish terminal `kitty` for the best UI and user experience*). If you are suspicious *~~like me~~* you can check the code by your self it is opensource.
 
 ## Quick start
 
@@ -28,7 +28,8 @@ nccli check
 
 ## Checkpoints (auto-rollback)
 
-This is the main reason I use `nccli` before changing anything risky. You can snapshot a device with a countdown timer—if your change breaks your connection, NetworkManager automatically restores the old state when the timer hits zero.
+This is one of the core features of the `nccli`, it takes a snapshot of a device before any risky changes (dns, device config....etc) with a countdown, if the connection breaks in your system it automatically restores the connection to the Checkpoint just like video game progress. ~~I wish I could have this before then I could have saved my previous VM without nuking my whole data and wasting my few days of my life without touching grass~~
+
 
 ![checkpoint demo](asset/checkpoint.gif)
 
@@ -50,10 +51,10 @@ nccli cp rollback 1
 
 ## Installation
 
-Running the binary only requires Linux with a running `NetworkManager` daemon. Some commands (editing system-wide connections, global DNS, or checkpoints) may prompt via polkit or require `sudo`.
+Currently we have only one way to install this to just installing the binary or copying the repo and building the binary by your self your choice. It requires `NetworkManager` daemon running and some of the commands (editing system-wide connections, global DNS, or checkpoints) may require `sudo` privileges ~~It will not break your trust like your ex ~~.
 
 ### GitLab Releases
-Download the latest binary from [GitLab Releases](https://gitlab.com/niloydev/networkceo/-/releases) or [Github Releases](https://github.com/niloy-developer/NetworkCeo/releases), make it executable, and move it onto your `PATH`:
+Download the latest binary from [GitLab Releases](https://gitlab.com/niloydev/networkceo/-/releases) or [GitHub Releases](https://github.com/niloy-developer/NetworkCeo/releases), make it executable, and move it onto your `PATH`:
 
 ```bash
 chmod +x nccli
@@ -73,12 +74,13 @@ sudo install -Dm755 target/release/nccli /usr/local/bin/nccli
 ```
 
 ## Usage
+It is very easy to use and ~~Don't worry to use this you don't have to dig down like into dbus and Linux systems and stress over some random typo~~ it dose most of the work like NetworkManager(`nmcli`). The following examples are down below -
 
 ```bash
 nccli <command> [subcommand] [arguments] [flags]
 ```
 
-> **Tip:** Wherever `<ID>` is shown, you can pass either the connection name (e.g. `"Home-5G"`) or its UUID.
+> **Tip:** Wherever `<ID>` is shown, you can pass either the connection name (e.g. `"CIA-HQ"`) or its UUID.
 
 ![connection](asset/connection.png)
 
@@ -86,7 +88,7 @@ nccli <command> [subcommand] [arguments] [flags]
 
 | Command / Alias | Arguments & Flags | Description |
 | :--- | :--- | :--- |
-| `nccli list` / `ls` | `[-a, --active]` | Show all saved connections (`-a` shows only active ones) |
+| `nccli list` / `ls` | `[-a, --active]` | Show all saved connections (`-a` shows only active connections) |
 | `nccli show` | `<ID>` | Inspect saved settings and live IP/gateway info |
 | `nccli on` / `up` | `<ID>` | Turn on (activate) a connection |
 | `nccli off` / `down` | `<ID>` | Turn off (deactivate) an active connection |
@@ -99,7 +101,7 @@ nccli <command> [subcommand] [arguments] [flags]
 | `nccli reload` | `[-a, --all] [-c, --conf] [-d, --dns] [-p, --profiles]` | Reload NetworkManager config, DNS, or saved disk profiles |
 | `nccli check` | — | Check current internet connectivity state |
 
-*Connection commands handle viewing, toggling, creating, and editing saved NetworkManager profiles.*
+*Connection commands handle viewing, toggling, creating, and editing saved NetworkManager profiles cool, huh?.*
 
 ---
 
@@ -118,7 +120,7 @@ nccli <command> [subcommand] [arguments] [flags]
 | `nccli dev lldp` | `<IFACE>` | Show upstream switch and port info via LLDP |
 | `nccli dev speed` | `<IFACE> [-m, --ms <INTERVAL>]` | Live RX/TX bandwidth speedometer (default: `1000`ms) |
 
-*Device commands inspect and control physical and virtual network interfaces.*
+*Device commands inspect and control physical and virtual network interfaces and make you a real admin over your network.*
 
 ---
 
@@ -137,7 +139,7 @@ nccli <command> [subcommand] [arguments] [flags]
 > **Password note:**
 > - For `wifi connect`, omit `-p` so `nccli` asks with a hidden prompt—passing `-p <PASS>` puts your password in shell history and the process list.
 > - `wifi hotspot <SSID> <PASSWORD>` and `wifi hotspot-edit -p <PASS>` also take the password as a CLI argument, so be mindful of your shell history.
-> - `wifi hotspot-show` prints the saved hotspot password in plain text to the terminal.
+> - `wifi hotspot-show` prints the saved hotspot password in plain text to the terminal ~~easy to steal passwords from friends laptop~~.
 
 ---
 
@@ -153,7 +155,7 @@ nccli <command> [subcommand] [arguments] [flags]
 | `nccli dns global` / `g` | `[SERVER]` | View, set, or `clear` system-wide global DNS |
 | `nccli dns flush` | `[-f, --full]` | Reload DNS configuration and flush cache |
 
-*Changing DNS in `nmcli` takes way too many flags, so this wraps presets and per-connection DNS into one command.*
+*Changing DNS in `nmcli` is a real pain in the ___ so I tried to make it as easy as possible*
 
 ---
 
@@ -166,7 +168,7 @@ nccli <command> [subcommand] [arguments] [flags]
 | `nccli cp rollback` / `rb` | `<ID>` | Roll back immediately to a checkpoint ID |
 | `nccli cp delete` / `del` | `<ID / all>` | Destroy checkpoint(s) and keep your current changes |
 
-*Useful whenever you're messing with live network settings and want an automatic safety net.*
+*Useful whenever you messed up like me and wants your connection back*
 
 ---
 
@@ -188,6 +190,7 @@ nccli <command> [subcommand] [arguments] [flags]
 - [ ] Interactive TUI dashboard (`ratatui`)
 - [ ] Native WireGuard & VPN profile management
 - [ ] Declarative TOML network profiles
+- [ ] A bunch of cool feature that could potentially break network
 
 ## License
 
@@ -195,6 +198,9 @@ Licensed under the [MIT License](LICENSE).
 
 ---
 
-*Written in Rust: your Wi-Fi might still drop, but at least the CLI won't segfault while telling you about it.*
 
-*AI disclosure: Used AI for research, reading documentation, Readme, git commit massage and debugging. The project idea and core code logic are my own, and the D-Bus proxy code under `src/nm/` was generated with `zbus-xmlgen`.*
+Freely customize this program as you like as your personal preferences under [MIT License](LICENSE).
+I hope this makes your life a little easier and spend some time without your computer.
+
+
+*AI disclosure: Used AI for research, reading documentation, git commit massage and debugging. The project idea and core code logic are my own, and the D-Bus proxy code under `src/nm/` was generated with `zbus-xmlgen`.*
